@@ -49,13 +49,16 @@ class RequisitionController extends Controller
         $branches = Location::where('type', 'BRANCH')->where('id', '!=', $u->location_id)->get();
         $locations = $u->isGroupWide() ? Location::orderBy('name')->get() : collect();
 
-        return view('req.create', compact('types', 'items', 'branches', 'locations'));
+        $categories = \App\Models\RequestCategory::where('active', true)->orderBy('name')->get(['id', 'base_type', 'name', 'name_bn', 'allow_advance']);
+        $advanceTypes = collect(config('groupops.requisition_types'))->keys()->filter(fn ($k) => RequisitionService::advanceAllowed($k))->values();
+
+        return view('req.create', compact('types', 'items', 'branches', 'locations', 'categories', 'advanceTypes'));
     }
 
     public function store(Request $r)
     {
         $lines = collect($r->input('lines', []))->filter(fn ($l) => ! empty($l['qty']))->values()->all();
-        $req = RequisitionService::create($r->user(), ['lines' => $lines] + $r->only('type', 'needed_by', 'priority', 'notes', 'to_location_id', 'from_location_id'));
+        $req = RequisitionService::create($r->user(), ['lines' => $lines] + $r->only('type', 'needed_by', 'priority', 'notes', 'to_location_id', 'from_location_id', 'category_id', 'advance_amount', 'advance_note'));
 
         return redirect()->route('req.show', $req)->with('ok', $req->number.' sent');
     }
@@ -99,9 +102,14 @@ class RequisitionController extends Controller
             'receive' => RequisitionService::receive($requisition, $u, $qtys, $r->input('note')),
             'complete' => RequisitionService::complete($requisition, $u, $r->input('note')),
             'cancel' => RequisitionService::cancel($requisition, $u, $r->input('reason')),
+            'forward' => RequisitionService::forwardToKitchen($requisition, $u, $r->boolean('all')),
+            'close' => RequisitionService::close($requisition, $u, $r->filled('final_amount') ? (float) $r->input('final_amount') : null, $r->input('note')),
             'assign' => PurchaseService::assign($requisition, $u, $r->only('buyer_id', 'deadline_at', 'funding', 'payment_method_id', 'vendor_id', 'petty_account_id')),
             default => throw new BizException('Unknown action'),
         };
+        if ($action === 'forward') {
+            return redirect()->route('req.show', $requisition)->with('ok', 'Sent to the central kitchen as '.$result->number.'. When the food reaches the warehouse, dispatch this order to the branch.');
+        }
         if ($action === 'shortage') {
             return redirect()->route('req.show', $result)->with('ok', 'Purchase request '.$result->number.' raised for the shortage');
         }

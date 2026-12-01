@@ -72,7 +72,7 @@ class CrudConfig
                 'scope' => fn ($q) => $q->whereIn('type', \App\Models\Item::STOCK_TYPES), 'defaults' => ['production_at' => 'NONE', 'buy_factor' => 1],
                 'filter' => ['type' => ['Type', fn () => ['RAW' => 'Raw material', 'SEMI' => 'Semi (CK)', 'CONSUMABLE' => 'Consumable', 'ASSET' => 'Asset']],
                     'category' => ['Category', fn () => array_combine($c = \App\Models\Item::whereIn('type', \App\Models\Item::STOCK_TYPES)->whereNotNull('category')->distinct()->orderBy('category')->pluck('category')->all(), $c)]],
-                'list' => ['_image' => '', 'code' => 'Code', 'name' => 'Name', 'name_bn' => 'বাংলা', 'type' => 'Type', 'category' => 'Category', 'unit' => 'Unit', 'last_price' => 'Cost ৳', 'reorder_level' => 'Reorder', 'production_at' => 'Cooked at'],
+                'list' => ['_image' => '', 'code' => 'Code', 'name' => 'Name', 'name_bn' => 'বাংলা', 'type' => 'Type', 'category' => 'Category', 'unit' => 'Unit', 'last_price' => 'Cost ৳', 'reorder_level' => 'Reorder', 'production_at' => 'Cooked at', 'shelf_life_hours' => 'Shelf life h'],
                 'rules' => ['code' => 'unique:items,code,{id}', 'type' => 'required|in:RAW,SEMI,CONSUMABLE,ASSET'],
                 'fields' => fn () => [
                     'image' => ['Photo (optional)', 'image'],
@@ -80,7 +80,8 @@ class CrudConfig
                     'type' => ['Type', 'select', ['RAW' => 'Raw material', 'SEMI' => 'Semi-finished (central kitchen)', 'CONSUMABLE' => 'Consumable', 'ASSET' => 'Equipment / asset'], 'required'],
                     'category' => ['Category', 'suggest', \App\Models\Item::categorySuggestions(false)], 'unit' => ['Stock unit', 'text', 'required'], 'buy_unit' => ['Buying unit', 'text'], 'buy_factor' => ['Units per buying unit', 'number'],
                     'last_price' => ['Last cost ৳', 'number'], 'reorder_level' => ['Reorder level', 'number'],
-                    'production_at' => ['Cooked at', 'select', ['NONE' => '—', 'CENTRAL' => 'Central kitchen', 'BRANCH' => 'Branch kitchen']], 'active' => ['Active', 'bool'],
+                    'production_at' => ['Cooked at', 'select', ['NONE' => '—', 'CENTRAL' => 'Central kitchen', 'BRANCH' => 'Branch kitchen']],
+                    'has_expiry' => ['Has an expiry date (labels with production & expiry date)', 'bool'], 'shelf_life_hours' => ['Shelf life in hours (24 = 1 day, 720 = 30 days)', 'number'], 'active' => ['Active', 'bool'],
                 ],
             ],
             'vendors' => ['title' => 'Vendors', 'model' => \App\Models\Vendor::class, 'access' => ['purchase.manage'], 'order' => 'name', 'list' => ['name' => 'Name', 'phone' => 'Phone', 'items_supplied' => 'Supplies', 'terms' => 'Terms', 'credit_days' => 'Credit days'],

@@ -55,7 +55,7 @@
       </template>
     </div>
     <div class="card p-3 mt-4" x-show="serverOpen.length || myOpen().length"><div class="font-semibold text-sm mb-2">Open orders (sent to kitchen, not paid)</div>
-      <template x-for="o in serverOpen" :key="'s'+o.id"><button class="btn btn-light btn-sm mr-1 mb-1" @click="load(o)" x-text="(o.pay_claim_method ? '📲 ' : '')+o.number+' · '+(o.table ? o.table.name : o.order_type)+' · ৳'+Math.round(o.total)+(o.pay_claim_method ? ' · paid '+o.pay_claim_method : '')"></button></template>
+      <template x-for="o in serverOpen" :key="'s'+o.id"><button class="btn btn-sm mr-1 mb-1" :class="o.kot_sent===false ? 'bg-purple-100 text-purple-900 ring-2 ring-purple-400' : 'btn-light'" @click="load(o)" x-text="(o.kot_sent===false ? '🧑‍🍳 KOT? ' : '')+(o.pay_claim_method ? '📲 ' : '')+o.number+' · '+(o.table ? o.table.name : o.order_type)+' · ৳'+Math.round(o.total)+(o.pay_claim_method ? ' · paid '+o.pay_claim_method : '')"></button></template>
       <template x-for="o in myOpen()" :key="o.lid"><button class="btn btn-sm mr-1 mb-1 bg-amber-100 text-amber-900" @click="loadLocal(o)" x-text="'📴 '+o.ref+' · '+(o.table_name || o.order_type)+' · ৳'+Math.round(o.total)"></button></template>
     </div>
   </div>
@@ -99,7 +99,8 @@
           <span class="ml-auto" x-show="change()>0" x-text="'Change ৳'+change().toFixed(2)"></span></div>
       </div>
       <div class="grid grid-cols-2 gap-2 mt-3">
-        <button class="btn btn-dark justify-center" @click="kot()" :disabled="!lines.length || !!orderId || busy">🍳 Send KOT</button>
+        <button x-show="!(_server && _server.kot_sent===false)" class="btn btn-dark justify-center" @click="kot()" :disabled="!lines.length || !!orderId || busy">🍳 Send KOT</button>
+        <button x-show="_server && _server.kot_sent===false" x-cloak class="btn justify-center bg-purple-600 text-white hover:bg-purple-700" @click="waiterKot()" :disabled="busy">🍳 Send waiter's KOT</button>
         <button class="btn btn-green justify-center" @click="payNow()" :disabled="!lines.length || busy">💰 Pay</button>
       </div>
       @if($cfg['delivery'])<a href="{{ route('delivery.index') }}" class="btn btn-light btn-sm w-full justify-center mt-2" x-show="online">🛵 {{ __('Home delivery board') }}@if($deliveriesOpen) <span class="badge bg-red-600 text-white">{{ $deliveriesOpen }}</span>@endif</a>@endif
@@ -160,6 +161,7 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
   change(){ return this.pays.reduce((s,p)=>s+(+p.amount||0),0)-this.total() },
   load(o){ this.reset(); this.orderId=o.id; this.orderNo=o.number; this.type=o.order_type; this.discount=+o.discount;
     this.lines=o.lines.map(l=>({item_id:l.item_id,name:l.item.name,name_bn:l.item.name_bn,price:+l.price,qty:+l.qty})); this.pays[0].amount=+o.total; this._server=o;
+    if(o.kot_sent===false){ this.err=false; this.msg='🧑‍🍳 '+(o.waiter ? o.waiter.name : 'Waiter')+' took this order — check it and press “Send waiter’s KOT”' }
     // the customer already paid from the QR menu (bKash / Nagad): pre-fill it; the cashier checks the TrxID in the merchant app
     if(o.pay_claim_method){ const m=this.methods.find(x=>x.name.toLowerCase().includes(o.pay_claim_method.toLowerCase())); if(m) this.pays[0].payment_method_id=String(m.id); this.pays[0].reference=o.pay_claim_trx||'';
       this.msg='📲 Customer paid by '+o.pay_claim_method+' ৳'+Math.round(+o.pay_claim_amount)+' · TrxID '+o.pay_claim_trx+' — check it in the '+o.pay_claim_method+' app, then press Pay'; this.err=false } },
@@ -179,6 +181,10 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
     const j=await this.req('{{ route('pos.store') }}',{...(this.type==='DELIVERY' ? this.cust : {}), order_type:this.type,dining_table_id:this.table||null,customer_phone:this.phone,discount:+this.discount||0,lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
     if(j && j.offline) return this.cfg.offline ? this.localKot() : this.fail('Server not reachable.');
     if(j){ this.orderId=j.order.id; this.orderNo=j.order.number; if(!(+this.pays[0].amount)) this.pays[0].amount=+j.order.total; this.serverOpen.push(j.order) } },
+  /** A waiter took this order in the app: check it, then send it to the kitchen. */
+  async waiterKot(){ if(!this._server) return;
+    const j=await this.req('{{ url('/pos/orders') }}/'+this._server.id+'/kot',{});
+    if(j && j.order){ this._server.kot_sent=true; const i=this.serverOpen.findIndex(s=>s.id===j.order.id); if(i>=0) this.serverOpen[i]={...this.serverOpen[i], kot_sent:true}; this.err=false; this.msg='🍳 '+j.message } },
   fail(m){ this.err=true; this.msg=m; return false },
   /** Build the offline bill record from the screen. */
   draft(){

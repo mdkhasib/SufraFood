@@ -9,7 +9,14 @@
     <div><label class="lbl">Priority</label><select name="priority" class="inp"><option>NORMAL</option><option>URGENT</option></select></div>
     @if($locations->count())<div><label class="lbl">Request for location</label><select name="from_location_id" class="inp">@foreach($locations as $l)<option value="{{ $l->id }}" @selected($l->id==auth()->user()->location_id)>{{ $l->name }}</option>@endforeach</select></div>@endif
     <div x-show="type==='TRANSFER'"><label class="lbl">From branch</label><select name="to_location_id" class="inp">@foreach($branches as $b)<option value="{{ $b->id }}">{{ $b->name }}</option>@endforeach</select></div>
+    <div x-show="cats.filter(c=>c.base_type===type).length"><label class="lbl">{{ __('Category') }}</label><select name="category_id" class="inp" x-model="cat"><option value="">—</option><template x-for="c in cats.filter(c=>c.base_type===type)" :key="c.id"><option :value="c.id" x-text="c.name"></option></template></select></div>
     <div class="sm:col-span-3"><label class="lbl">Note</label><input name="notes" class="inp"></div>
+    <div class="sm:col-span-3 rounded-lg border border-amber-200 bg-amber-50 p-3 grid sm:grid-cols-3 gap-3" x-show="advanceOk()" x-cloak>
+      <label class="flex items-center gap-2 text-sm font-semibold sm:col-span-3"><input type="checkbox" x-model="adv"> 💸 {{ __('The shop / supplier wants an advance') }}</label>
+      <div x-show="adv"><label class="lbl">{{ __('Advance ৳') }}</label><input name="advance_amount" type="number" step="any" min="0" class="inp" :disabled="!adv"></div>
+      <div x-show="adv" class="sm:col-span-2"><label class="lbl">{{ __('Paid to / why') }}</label><input name="advance_note" class="inp" placeholder="{{ __('e.g. Cool Tech AC service, 50% before work') }}" :disabled="!adv"></div>
+      <div class="sm:col-span-3 text-xs text-amber-900" x-show="adv">{{ __('Accounts pays it as a step of the approval flow; it is settled against the final bill when the request is closed.') }}</div>
+    </div>
   </div>
   <p class="text-xs text-slate-500 mt-2" x-show="type==='FOOD_ORDER'">Orders for tomorrow after {{ \App\Support\Features::setting('orders.cutoff_time') }} today are marked URGENT automatically.</p>
   <div class="mt-5">
@@ -31,6 +38,8 @@
 @push('scripts')
 <script>
 function reqForm(){ return { type: @json($types->keys()->first()), items: @json($items), allowed: @json($itemTypes), lines:[{item_id:'',qty:''},{item_id:'',qty:''}],
+  cats: @json($categories), cat: '', adv: false, advTypes: @json($advanceTypes),
+  advanceOk(){ const c=this.cats.find(x=>String(x.id)===String(this.cat)); return c ? c.allow_advance : this.advTypes.includes(this.type) },
   total(){ return this.lines.reduce((s,l)=>{ const it=this.items.find(x=>x.id==l.item_id); return s + (it ? it.last_price*(+l.qty||0) : 0) },0) } } }
 </script>
 @endpush

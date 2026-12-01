@@ -4,7 +4,10 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/session.dart';
 import '../core/ui.dart';
+import 'face_kiosk.dart';
 import 'shell.dart';
+import 'swaps.dart';
+import 'wallet.dart';
 
 class MeScreen extends StatelessWidget {
   final List<NavTab> extraTabs;
@@ -31,6 +34,17 @@ class MeScreen extends StatelessWidget {
           ListTile(leading: Icon(tb.icon), title: Text(t(tb.label)), trailing: const Icon(Icons.chevron_right), onTap: () => open(tb.page())),
         if (extraTabs.isNotEmpty) const Divider(),
         ListTile(leading: const Icon(Icons.notifications_outlined), title: Text(t('Notifications')), onTap: () => open(const NotificationsScreen())),
+        if (me['wallet_on'] == true || ((me['wallet_balance'] ?? 0) as num) > 0)
+          ListTile(leading: const Icon(Icons.account_balance_wallet_outlined), title: Text(t('My wallet')), trailing: Text('৳${((me['wallet_balance'] ?? 0) as num).toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800)), onTap: () => open(const WalletScreen())),
+        if (s.canAny(['shifts.swap', 'shifts.manage'])) ListTile(leading: const Icon(Icons.swap_horiz), title: Text(t('Shift swaps')), onTap: () => open(const ShiftSwapScreen())),
+        if (me['face_on'] == true)
+          ListTile(
+            leading: const Icon(Icons.face),
+            title: Text(t('My face photo')),
+            subtitle: Text(switch (me['face_status']) { 'VERIFIED' => t('Approved ✓'), 'PENDING' => t('Waiting for the manager'), 'REJECTED' => t('Not accepted — take a new one'), _ => t('Not taken yet') }),
+            onTap: () => enrolFace(context),
+          ),
+        if (me['face_kiosk'] == true || s.can('attendance.team_view')) ListTile(leading: const Icon(Icons.face_retouching_natural), title: Text(t('Face attendance (branch phone)')), onTap: () => open(const FaceKioskScreen())),
         if (s.can('kpi.view_own')) ListTile(leading: const Icon(Icons.star_outline), title: Text(t('My KPI')), onTap: () => open(const KpiScreen())),
         if (s.can('payroll.view_own')) ListTile(leading: const Icon(Icons.receipt_long), title: Text(t('My payslips')), onTap: () => open(const PayslipsScreen())),
         if (s.can('payroll.advance_request')) ListTile(leading: const Icon(Icons.payments_outlined), title: Text(t('Salary advance')), onTap: () => _advance(context)),

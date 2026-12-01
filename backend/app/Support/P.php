@@ -42,6 +42,10 @@ class P
             'permissions' => $u->effectivePermissions(), 'features' => $u->enabledFeatures(),
             'has_team' => count($u->subordinateIds()) > 0 || $u->isGroupWide(),
             'company' => Features::setting('company.name'),
+            // what the app shows: waiter ordering, branch-phone face scanning, how I check in, my face photo, wallet
+            'waiter' => \App\Services\WaiterOrderService::isWaiter($u), 'face_kiosk' => \App\Support\AttendanceRules::isKiosk($u),
+            'attendance_method' => \App\Support\AttendanceRules::method($u), 'face_on' => \App\Support\AttendanceRules::faceOn(), 'face_status' => $u->face_status,
+            'wallet_on' => \App\Services\WalletService::on(), 'wallet_balance' => \App\Services\WalletService::balance($u),
         ];
     }
 
@@ -116,6 +120,18 @@ class P
         if ($isF && $r->status === 'IN_PROGRESS' && $r->type === 'REPAIR') {
             $actions[] = 'complete';
         }
+        // warehouse hub: pass a branch food order to the central kitchen, then send it on when the food is in
+        $atWarehouse = $r->type === 'FOOD_ORDER' && $r->toLocation?->type === 'WAREHOUSE';
+        if ($isF && $atWarehouse && in_array($r->status, ['SENT_TO_FULFILLER', 'ACCEPTED', 'PARTIALLY_ACCEPTED'])
+            && ! $r->children->contains(fn ($c) => $c->type === 'FOOD_ORDER' && ! in_array($c->status, ['CANCELLED', 'REJECTED']))) {
+            $actions[] = 'forward';
+        }
+        if ($isF && $atWarehouse && $r->status === 'IN_PROGRESS') {
+            $actions[] = 'dispatch';
+        }
+        if (RequisitionService::canClose($r, $viewer)) {
+            $actions[] = 'close';
+        }
         if ($isR && ($r->status === 'DISPATCHED' || ($r->type === 'PURCHASE' && $r->status === 'DELIVERED'))) {
             $actions[] = 'receive';
         }
@@ -124,6 +140,10 @@ class P
 
         return static::requisitionBrief($r) + [
             'notes' => $r->notes, 'reject_reason' => $r->reject_reason,
+            'category' => $r->category?->name,
+            'advance' => $r->advance_amount ? ['asked' => (float) $r->advance_amount, 'note' => $r->advance_note, 'paid' => $r->advance_paid !== null ? (float) $r->advance_paid : null, 'paid_at' => $r->advance_paid_at?->format('d M, h:i A'), 'ref' => $r->advance_ref] : null,
+            'closer' => $r->close_by ? RequisitionService::closerLabel($r) : null,
+            'closed' => $r->closed_at ? ['by' => $r->closer?->name, 'at' => $r->closed_at->format('d M, h:i A'), 'note' => $r->close_note, 'final_amount' => $r->final_amount !== null ? (float) $r->final_amount : null] : null,
             'waiting_on' => in_array($r->status, ['CLOSED', 'CANCELLED', 'REJECTED']) ? null : RequisitionService::waitingOn($r),
             'lines' => $r->lines->map(fn ($l) => [
                 'id' => $l->id, 'item_id' => $l->item_id, 'name' => $l->item?->displayName() ?? $l->description, 'unit' => $l->item?->unit,
@@ -131,7 +151,7 @@ class P
                 'est_price' => $l->est_price, 'stock_at_fulfiller' => $l->item_id ? \App\Services\StockService::qty($r->to_location_id, $l->item_id) : null, 'note' => $l->note,
             ])->values(),
             'history' => $r->histories->map(fn ($h) => ['status' => $h->to_status, 'by' => $h->user?->name, 'note' => $h->note, 'at' => $h->created_at->format('d M, h:i A')])->values(),
-            'approvals' => $steps->map(fn (ApprovalStep $s) => ['level' => $s->level, 'status' => $s->status, 'approver' => $s->approver_user_id ? \App\Models\User::find($s->approver_user_id)?->name : ucwords(str_replace('_', ' ', (string) $s->approver_value)), 'by' => $s->actor?->name, 'comment' => $s->comment, 'at' => $s->acted_at?->format('d M, h:i A')])->values(),
+            'approvals' => $steps->map(fn (ApprovalStep $s) => ['level' => $s->level, 'kind' => $s->kind, 'label' => $s->label, 'status' => $s->status, 'approver' => $s->approver_user_id ? \App\Models\User::find($s->approver_user_id)?->name : ucwords(str_replace('_', ' ', (string) $s->approver_value)), 'by' => $s->actor?->name, 'comment' => $s->comment, 'at' => $s->acted_at?->format('d M, h:i A')])->values(),
             'children' => $r->children->map(fn ($c) => ['id' => $c->id, 'number' => $c->number, 'type_label' => $c->typeLabel(), 'status' => $c->status])->values(),
             'parents' => $r->parents->map(fn ($c) => ['id' => $c->id, 'number' => $c->number, 'type_label' => $c->typeLabel(), 'status' => $c->status])->values(),
             'purchase' => $pa ? static::purchase($pa) : null,

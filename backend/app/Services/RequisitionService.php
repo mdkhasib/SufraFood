@@ -28,12 +28,38 @@ class RequisitionService
             return $loc;
         }
         $locType = config("groupops.requisition_types.$type.2");
+        if ($type === 'FOOD_ORDER' && static::warehouseHub()) {
+            $locType = 'WAREHOUSE'; // the warehouse handles every branch order and asks the central kitchen itself
+        }
         $loc = Location::where('type', $locType)->where('active', true)->orderBy('id')->first();
         if (! $loc) {
             throw new BizException("No $locType location set up.");
         }
 
         return $loc;
+    }
+
+    /** Company settings → Requests: branch food orders go to the warehouse, which forwards them to the central kitchen. */
+    public static function warehouseHub(): bool
+    {
+        return (bool) (int) Features::setting('requisitions.warehouse_hub', 1)
+            && Location::where('type', 'WAREHOUSE')->where('active', true)->exists();
+    }
+
+    /** Request types where the requester may ask for an advance (a repair shop, a supplier…). */
+    public static function advanceAllowed(string $type, ?int $categoryId = null): bool
+    {
+        if ($categoryId && ($c = \App\Models\RequestCategory::find($categoryId))) {
+            return $c->allow_advance;
+        }
+
+        return in_array($type, (array) explode(',', (string) Features::setting('requisitions.advance_types', 'REPAIR,PURCHASE,EQUIPMENT')), true);
+    }
+
+    /** A line in the request's history without changing its status. */
+    public static function note(Requisition $r, ?User $u, string $note): void
+    {
+        static::history($r, $r->status, $r->status, $u, $note);
     }
 
     protected static function history(Requisition $r, ?string $from, string $to, ?User $u, ?string $note = null): void
@@ -68,7 +94,15 @@ class RequisitionService
             throw new BizException('You are not allowed to raise this request.');
         }
         $fromId = ($u->isGroupWide() && ! empty($data['from_location_id'])) ? (int) $data['from_location_id'] : ($data['force_from_location_id'] ?? $u->location_id);
-        $to = static::fulfilLocationFor($type, $data['to_location_id'] ?? null);
+        $to = ! empty($data['force_to_location_id']) ? Location::findOrFail($data['force_to_location_id']) : static::fulfilLocationFor($type, $data['to_location_id'] ?? null);
+        $categoryId = ! empty($data['category_id']) ? (int) $data['category_id'] : null;
+        if ($categoryId && ! \App\Models\RequestCategory::where('id', $categoryId)->where('base_type', $type)->where('active', true)->exists()) {
+            throw new BizException('That category does not belong to this kind of request.');
+        }
+        $advance = round(max(0, (float) ($data['advance_amount'] ?? 0)), 2);
+        if ($advance > 0 && ! static::advanceAllowed($type, $categoryId)) {
+            throw new BizException('An advance cannot be asked for this kind of request.');
+        }
         if ($to->id === $fromId && $type !== 'PURCHASE' && $type !== 'REPAIR') {
             throw new BizException('A location cannot request from itself.');
         }
@@ -85,12 +119,13 @@ class RequisitionService
             }
         }
 
-        return DB::transaction(function () use ($u, $data, $type, $fromId, $to, $lines, $neededBy, $priority, $submit, $source) {
+        return DB::transaction(function () use ($u, $data, $type, $fromId, $to, $lines, $neededBy, $priority, $submit, $source, $categoryId, $advance) {
             $r = Requisition::create([
                 'number' => Numbering::next(config("groupops.requisition_types.$type.3"), 'requisitions'),
                 'type' => $type, 'from_location_id' => $fromId, 'to_location_id' => $to->id, 'requester_id' => $u->id,
                 'needed_by' => $neededBy, 'priority' => $priority, 'status' => 'DRAFT', 'source' => $source,
                 'notes' => $data['notes'] ?? null, 'catering_event_id' => $data['catering_event_id'] ?? null,
+                'category_id' => $categoryId, 'advance_amount' => $advance ?: null, 'advance_note' => $advance ? ($data['advance_note'] ?? null) : null,
             ]);
             $total = 0;
             foreach ($lines as $l) {
@@ -297,7 +332,8 @@ class RequisitionService
             if ($r->type === 'PURCHASE') {
                 PurchaseService::onGoodsReceived($r, $u);
             }
-            static::setStatus($r, 'CLOSED', $u);
+            static::finish($r->fresh(), $u);
+            static::forwardedArrived($r, $u);
             Notifier::send(Notifier::usersWithPerm('req.fulfil', $r->to_location_id)->pluck('id')->push($r->accepted_by)->filter()->all(), $r->number.' received', $u->name.' at '.$r->fromLocation?->name.($short ? ' · shortage reported' : ''), $short ? 'warning' : 'success', '/requisitions/'.$r->id);
             if ($short) {
                 Notifier::send(Location::find($r->from_location_id)?->manager_id ?? $r->requester_id, 'Shortage on '.$r->number, implode(', ', $short), 'warning', '/requisitions/'.$r->id);
@@ -312,10 +348,133 @@ class RequisitionService
         if (! static::isFulfiller($r, $u) || $r->type !== 'REPAIR' || $r->status !== 'IN_PROGRESS') {
             throw new BizException('Cannot complete this request.');
         }
-        static::setStatus($r, 'CLOSED', $u, $note ?? 'Repair done');
+        static::setStatus($r, 'COMPLETED', $u, $note ?? 'Repair done');
         Notifier::send($r->requester_id, $r->number.' completed', $note, 'success', '/requisitions/'.$r->id);
+        static::finish($r->fresh(), $u);
 
         return $r->fresh();
+    }
+
+    /** The work is done: close it, or (when the flow names a closer) wait for that person to close it. */
+    public static function finish(Requisition $r, User $u): void
+    {
+        if (! $r->close_by) {
+            static::setStatus($r, 'CLOSED', $u, null, ['closed_by' => $u->id, 'closed_at' => now()]);
+
+            return;
+        }
+        static::setStatus($r, 'TO_CLOSE', $u, 'Waiting for '.static::closerLabel($r).' to close');
+        Notifier::send(static::closers($r), '🔒 Close '.$r->number, ($r->category?->name ?? $r->typeLabel()).' · '.$r->fromLocation?->name.($r->advance_paid ? ' · advance ৳'.number_format($r->advance_paid).' paid' : ''), 'request', '/requisitions/'.$r->id);
+    }
+
+    public static function closerLabel(Requisition $r): string
+    {
+        return ApprovalService::whoLabel($r->close_by, $r->close_value);
+    }
+
+    /** People who may do the closing step. */
+    public static function closers(Requisition $r)
+    {
+        return match ($r->close_by) {
+            'requester' => User::whereKey($r->requester_id)->get(),
+            'user' => User::whereKey((int) $r->close_value)->get(),
+            'location_manager' => User::whereKey((int) Location::find($r->from_location_id)?->manager_id)->get(),
+            'role' => User::whereHas('role', fn ($q) => $q->where('key', $r->close_value))->where('status', 'ACTIVE')->get(),
+            'fulfiller' => $r->type === 'PURCHASE' ? Notifier::usersWithPerm('purchase.manage') : Notifier::usersWithPerm('req.fulfil', $r->to_location_id),
+            default => collect(),
+        };
+    }
+
+    public static function canClose(Requisition $r, User $u): bool
+    {
+        return $r->status === 'TO_CLOSE' && ($u->is_super_admin || static::closers($r)->contains('id', $u->id));
+    }
+
+    /** Final step: the closer confirms it is all done (final cost, the advance is settled against it). */
+    public static function close(Requisition $r, User $u, ?float $finalAmount = null, ?string $note = null): Requisition
+    {
+        if (! static::canClose($r, $u)) {
+            throw new BizException($r->status === 'TO_CLOSE' ? 'Only '.strtolower(static::closerLabel($r)).' can close this.' : 'This request is not waiting to be closed.');
+        }
+        DB::transaction(function () use ($r, $u, $finalAmount, $note) {
+            $extra = ['closed_by' => $u->id, 'closed_at' => now(), 'close_note' => $note, 'final_amount' => $finalAmount];
+            $msg = $note;
+            if ($r->advance_paid > 0) {
+                // the advance becomes the expense; anything above it is paid as a normal bill
+                LedgerService::post('Advance used · '.$r->number, [
+                    ['code' => $r->type === 'REPAIR' ? '6400' : '6900', 'debit' => $r->advance_paid, 'location_id' => $r->from_location_id],
+                    ['code' => '1310', 'credit' => $r->advance_paid, 'location_id' => $r->from_location_id],
+                ], $r, $r->from_location_id);
+                if ($finalAmount !== null) {
+                    $due = round($finalAmount - (float) $r->advance_paid, 2);
+                    $msg = trim(($note ? $note.' · ' : '').($due > 0 ? 'Balance to pay ৳'.number_format($due) : ($due < 0 ? 'Shop owes back ৳'.number_format(-$due) : 'Advance covers it')));
+                }
+            }
+            static::setStatus($r, 'CLOSED', $u, $msg, $extra);
+            Notifier::send(collect([$r->requester_id, $r->accepted_by])->filter()->unique()->reject(fn ($id) => $id === $u->id)->all(), '✅ '.$r->number.' closed', $u->name.($msg ? ' · '.$msg : ''), 'success', '/requisitions/'.$r->id);
+        });
+
+        return $r->fresh();
+    }
+
+    /**
+     * Warehouse hub: the warehouse passes a branch food order to the central kitchen (what it does not have in stock,
+     * or all of it). The kitchen sends the food to the warehouse, the warehouse dispatches it to the branch.
+     */
+    public static function forwardToKitchen(Requisition $r, User $u, bool $all = false): Requisition
+    {
+        if (! static::isFulfiller($r, $u)) {
+            throw new BizException('Only the warehouse can forward this order.');
+        }
+        $wh = Location::find($r->to_location_id);
+        if ($r->type !== 'FOOD_ORDER' || $wh?->type !== 'WAREHOUSE') {
+            throw new BizException('Only branch food orders at the warehouse go to the central kitchen.');
+        }
+        if (! in_array($r->status, ['SENT_TO_FULFILLER', 'ACCEPTED', 'PARTIALLY_ACCEPTED'])) {
+            throw new BizException('This order cannot be forwarded now.');
+        }
+        if ($r->children()->where('type', 'FOOD_ORDER')->whereNotIn('status', ['CANCELLED', 'REJECTED'])->exists()) {
+            throw new BizException('Already sent to the central kitchen.');
+        }
+        $ck = Location::where('type', 'CENTRAL_KITCHEN')->where('active', true)->orderBy('id')->first() ?? throw new BizException('No central kitchen set up.');
+        $lines = [];
+        foreach ($r->lines()->with('item')->get() as $line) {
+            if (! $line->item_id) {
+                continue;
+            }
+            $want = (float) ($line->qty_approved ?? $line->qty_requested);
+            $q = $all ? $want : $want - max(0, StockService::qty($wh->id, $line->item_id));
+            if ($q > 0.0005) {
+                $lines[] = ['item_id' => $line->item_id, 'qty' => round($q, 3), 'note' => 'For '.$r->fromLocation?->name.' ('.$r->number.')'];
+            }
+        }
+        if (! $lines) {
+            throw new BizException('The warehouse has all of it in stock — dispatch it to the branch.');
+        }
+        if ($r->status === 'SENT_TO_FULFILLER') {
+            static::accept($r, $u, [], 'Accepted by the warehouse');
+        }
+        $child = static::create($u, [
+            'type' => 'FOOD_ORDER', 'lines' => $lines, 'needed_by' => $r->needed_by?->copy()->subHours(2) ?? now()->addHours(6),
+            'priority' => $r->priority, 'notes' => 'For '.$r->fromLocation?->name.' · '.$r->number, 'parent_ids' => [$r->id],
+            'force_from_location_id' => $wh->id, 'force_to_location_id' => $ck->id,
+        ], false, 'FORWARD');
+        static::setStatus($child, 'PENDING_APPROVAL', $u, 'Forwarded by the warehouse');
+        static::onApproved($child, $u); // the branch order was already approved
+        static::setStatus($r->fresh(), 'IN_PROGRESS', $u, 'Sent to '.$ck->name.' as '.$child->number);
+
+        return $child->fresh();
+    }
+
+    /** The kitchen's food reached the warehouse: tell the warehouse to send the branch order on. */
+    protected static function forwardedArrived(Requisition $r, User $u): void
+    {
+        if ($r->source !== 'FORWARD') {
+            return;
+        }
+        foreach ($r->parents as $p) {
+            Notifier::send(Notifier::usersWithPerm('req.fulfil', $p->to_location_id), '🚚 Dispatch '.$p->number.' to '.$p->fromLocation?->name, 'The central kitchen food ('.$r->number.') is at the warehouse now', 'request', '/requisitions/'.$p->id);
+        }
     }
 
     public static function cancel(Requisition $r, User $u, ?string $reason = null): Requisition
@@ -392,6 +551,8 @@ class RequisitionService
             'IN_PROGRESS' => $pa ? 'Buying '.($r->lines->first()?->item?->name ?? '').' ('.$pa->buyer?->name.', due '.$pa->deadline_at->format('d M h:i A').')' : 'In progress at '.$r->toLocation?->name,
             'DELIVERED' => 'Delivered by buyer, waiting goods received',
             'DISPATCHED' => 'On the way'.($r->dispatch?->driver ? ' ('.$r->dispatch->driver->name.')' : ''),
+            'TO_CLOSE' => 'Waiting for '.strtolower(static::closerLabel($r)).' to close',
+            'COMPLETED' => 'Work done',
             default => ucfirst(strtolower(str_replace('_', ' ', $r->status))),
         };
     }

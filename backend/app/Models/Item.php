@@ -41,6 +41,7 @@ class Item extends Model
             'sale_price' => 'float',
             'reorder_level' => 'float',
             'buy_factor' => 'float',
+            'has_expiry' => 'boolean',
         ];
     }
 

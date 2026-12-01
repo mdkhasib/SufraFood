@@ -11,6 +11,10 @@ use App\Http\Controllers\Web\HrController;
 use App\Http\Controllers\Web\InventoryController;
 use App\Http\Controllers\Web\PosController;
 use App\Http\Controllers\Web\DeliveryController;
+use App\Http\Controllers\Web\ExpiryController;
+use App\Http\Controllers\Web\FaceController;
+use App\Http\Controllers\Web\ShiftSwapController;
+use App\Http\Controllers\Web\WalletController;
 use App\Http\Controllers\Web\PurchaseController;
 use App\Http\Controllers\Web\RequisitionController;
 use App\Http\Controllers\Web\SetupController;
@@ -43,6 +47,22 @@ Route::middleware('auth')->group(function () {
     Route::post('/approvals/{step}', [DashboardController::class, 'act'])->name('approvals.act');
     Route::get('/profile', [DashboardController::class, 'profile'])->name('profile');
     Route::post('/profile/password', [DashboardController::class, 'password'])->name('profile.password');
+    Route::post('/profile/payout', [WalletController::class, 'payout'])->name('profile.payout');
+
+    // staff wallets (profit share) and withdrawals
+    Route::get('/attendance/faces', [FaceController::class, 'index'])->name('faces.index')->middleware('perm:attendance.team_view');
+    Route::post('/attendance/faces/{user}', [FaceController::class, 'verify'])->name('faces.verify')->middleware('perm:attendance.team_view');
+    Route::get('/shift-swaps', [ShiftSwapController::class, 'index'])->name('swaps.index')->middleware('perm:shifts.swap|shifts.manage');
+    Route::post('/shift-swaps', [ShiftSwapController::class, 'store'])->name('swaps.store')->middleware('perm:shifts.swap');
+    Route::post('/shift-swaps/{swap}/{action}', [ShiftSwapController::class, 'act'])->name('swaps.act')->where('action', 'accept|decline|approve|reject|cancel');
+    Route::get('/wallet', [WalletController::class, 'me'])->name('wallet');
+    Route::post('/wallet/withdraw', [WalletController::class, 'request'])->name('wallet.request');
+    Route::post('/wallet/withdraw/{withdrawal}/cancel', [WalletController::class, 'cancel'])->name('wallet.cancel');
+    Route::get('/wallet/withdrawals', [WalletController::class, 'withdrawals'])->name('wallet.withdrawals')->middleware('perm:acc.manage');
+    Route::post('/wallet/withdrawals/{withdrawal}', [WalletController::class, 'decide'])->name('wallet.decide')->middleware('perm:acc.manage');
+    Route::get('/profit-share', [WalletController::class, 'rules'])->name('share.rules');
+    Route::post('/profit-share', [WalletController::class, 'saveRule'])->name('share.rules.save');
+    Route::post('/profit-share/{rule}/toggle', [WalletController::class, 'toggleRule'])->name('share.rules.toggle');
 
     // Super Admin
     Route::middleware('super')->prefix('super')->name('super.')->group(function () {
@@ -71,6 +91,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/approval-rules', [SetupController::class, 'rules'])->name('rules');
         Route::post('/approval-rules', [SetupController::class, 'saveRule'])->name('rules.save');
         Route::delete('/approval-rules/{rule}', [SetupController::class, 'deleteRule'])->name('rules.delete');
+        Route::post('/request-categories', [SetupController::class, 'saveCategory'])->name('categories.save');
+        Route::post('/request-categories/{category}/toggle', [SetupController::class, 'toggleCategory'])->name('categories.toggle');
         Route::get('/delegations', [SetupController::class, 'delegations'])->name('delegations');
         Route::post('/delegations', [SetupController::class, 'saveDelegation'])->name('delegations.save');
         Route::delete('/delegations/{delegation}', [SetupController::class, 'deleteDelegation'])->name('delegations.delete');
@@ -137,6 +159,11 @@ Route::middleware('auth')->group(function () {
     // Inventory & production
     Route::get('/stock', [InventoryController::class, 'stock'])->name('inv.stock')->middleware('perm:inventory.view');
     Route::get('/stock/movements', [InventoryController::class, 'movements'])->name('inv.movements')->middleware('perm:inventory.view');
+    Route::get('/stock/ready-food-report', [InventoryController::class, 'readyStock'])->name('inv.ready')->middleware('perm:inventory.view|reports.management');
+    Route::get('/expiry', [ExpiryController::class, 'index'])->name('expiry.index')->middleware('perm:inventory.view|production.work|production.manage');
+    Route::post('/expiry', [ExpiryController::class, 'store'])->name('expiry.store')->middleware('perm:inventory.view|production.work|production.manage');
+    Route::get('/expiry/{batch}/labels', [ExpiryController::class, 'labels'])->name('expiry.labels')->middleware('perm:inventory.view|production.work|production.manage');
+    Route::post('/expiry/{batch}/{how}', [ExpiryController::class, 'close'])->name('expiry.close')->where('how', 'finish|discard')->middleware('perm:inventory.view|production.work|production.manage');
     Route::post('/stock/count', [InventoryController::class, 'count'])->name('inv.count')->middleware('perm:inventory.count');
     Route::post('/stock/wastage', [InventoryController::class, 'wastage'])->name('inv.wastage')->middleware('perm:inventory.wastage');
     Route::get('/recipes', [InventoryController::class, 'recipes'])->name('inv.recipes')->middleware('perm:inventory.view|production.manage');
@@ -173,6 +200,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/pos/sync', [PosController::class, 'sync'])->name('pos.sync')->middleware('perm:pos.sell');
     Route::post('/pos/orders', [PosController::class, 'store'])->name('pos.store')->middleware('perm:pos.sell');
     Route::post('/pos/orders/{order}/pay', [PosController::class, 'pay'])->name('pos.pay')->middleware('perm:pos.sell');
+    Route::post('/pos/orders/{order}/kot', [PosController::class, 'sendKot'])->name('pos.kot')->middleware('perm:pos.sell');
     Route::post('/pos/orders/{order}/void', [PosController::class, 'void'])->name('pos.void')->middleware('perm:pos.void');
     Route::get('/pos/orders', [PosController::class, 'orders'])->name('pos.orders')->middleware('perm:pos.sell|pos.void');
     Route::get('/pos/receipt/{order}', [PosController::class, 'receipt'])->name('pos.receipt')->middleware('perm:pos.sell|pos.void');

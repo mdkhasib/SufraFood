@@ -42,14 +42,16 @@ class DashboardController extends Controller
         $inbox = ApprovalService::inbox($r->user());
         $mine = ApprovalStep::where('acted_by', $r->user()->id)->with('approvable')->latest('acted_at')->limit(20)->get();
 
-        return view('approvals', compact('inbox', 'mine'));
+        $moneyAccounts = $inbox->contains(fn ($s) => $s->kind === 'ADVANCE') ? \App\Models\MoneyAccount::where('active', true)->orderBy('name')->get() : collect();
+
+        return view('approvals', compact('inbox', 'mine', 'moneyAccounts'));
     }
 
     public function act(Request $r, ApprovalStep $step)
     {
-        ApprovalService::act($step, $r->user(), $r->input('decision') === 'approve', $r->input('comment'));
+        ApprovalService::act($step, $r->user(), $r->input('decision') === 'approve', $r->input('comment'), $r->only('money_account_id', 'amount', 'reference'));
 
-        return back()->with('ok', $r->input('decision') === 'approve' ? 'Approved' : 'Rejected');
+        return back()->with('ok', $step->kind === 'ADVANCE' ? ($r->input('decision') === 'approve' ? 'Advance paid' : 'No advance — the request moves on') : ($r->input('decision') === 'approve' ? 'Approved' : 'Rejected'));
     }
 
     public function profile(Request $r)

@@ -12,6 +12,8 @@ class PosOrder extends Model
     {
         return [
             'paid_at' => 'datetime',
+            'kot_sent' => 'boolean',
+            'shares_paid' => 'boolean',
             'rider_assigned_at' => 'datetime',
             'ready_at' => 'datetime',
             'picked_up_at' => 'datetime',
@@ -72,6 +74,11 @@ class PosOrder extends Model
         $q = trim($this->delivery_address.' '.$this->delivery_area);
 
         return $q ? 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($q.', Dhaka') : null;
+    }
+
+    public function waiter()
+    {
+        return $this->belongsTo(User::class, 'waiter_id');
     }
 
     public function table()

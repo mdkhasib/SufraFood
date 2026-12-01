@@ -12,6 +12,8 @@ class Requisition extends Model
     {
         return [
             'needed_by' => 'datetime',
+            'advance_paid_at' => 'datetime',
+            'closed_at' => 'datetime',
             'accepted_at' => 'datetime',
             'dispatched_at' => 'datetime',
             'received_at' => 'datetime',
@@ -67,6 +69,16 @@ class Requisition extends Model
     public function approvalSteps()
     {
         return $this->morphMany(ApprovalStep::class, 'approvable');
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(RequestCategory::class, 'category_id');
+    }
+
+    public function closer()
+    {
+        return $this->belongsTo(User::class, 'closed_by');
     }
 
     public function typeLabel(): string

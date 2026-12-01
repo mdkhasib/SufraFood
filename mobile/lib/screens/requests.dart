@@ -52,6 +52,14 @@ class ApprovalsList extends StatelessWidget {
                       Text([a['requester'], if ((a['amount'] ?? 0) > 0) tk(a['amount']), a['since'], 'level ${a['level']}'].whereType<Object>().join(' · '), style: const TextStyle(color: Colors.grey)),
                       if (a['details'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${a['details']}')),
                       const SizedBox(height: 8),
+                      if (a['kind'] == 'ADVANCE')
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(8)),
+                          child: Text('💸 ${t('Advance to pay')}: ${tk(a['advance'])} — ${t('record the payment on the web panel (Approvals), choosing the cash / bank account.')}'),
+                        )
+                      else
                       Row(children: [
                         if (a['requisition_id'] != null) TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RequestDetail(id: a['requisition_id']))), child: const Text('Details')),
                         const Spacer(),

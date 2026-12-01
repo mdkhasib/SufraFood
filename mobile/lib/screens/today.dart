@@ -7,6 +7,7 @@ import '../core/gps.dart';
 import '../core/i18n.dart';
 import '../core/session.dart';
 import '../core/ui.dart';
+import 'face_kiosk.dart';
 import 'me.dart';
 import 'tasks.dart';
 
@@ -107,7 +108,27 @@ class _TodayScreenState extends State<TodayScreen> {
                         child: Text('In ${att['check_in']}${att['method'] != null && att['method'] != 'SELF' ? ' (${att['method']})' : ''}${(att['late_minutes'] ?? 0) > 0 ? ' · late ${att['late_minutes']} min' : ''}${checkedOut ? '   ·   Out ${att['check_out']}' : ''}'),
                       ),
                     const SizedBox(height: 14),
-                    if (!checkedOut && status != 'LEAVE')
+                    if (!checkedOut && status != 'LEAVE' && s.me?['attendance_method'] == 'FACE')
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(12)),
+                        child: Row(children: [
+                          const Icon(Icons.face_retouching_natural, color: brand, size: 32),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(t('Your attendance is by face: look at the branch phone (cashier / manager).'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                        ]),
+                      ),
+                    if (s.me?['face_kiosk'] == true)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FaceKioskScreen())),
+                          icon: const Icon(Icons.face_retouching_natural),
+                          label: Text(t('Face attendance for staff')),
+                        ),
+                      ),
+                    if (!checkedOut && status != 'LEAVE' && s.me?['attendance_method'] != 'FACE')
                       SizedBox(
                         width: double.infinity,
                         height: 64,

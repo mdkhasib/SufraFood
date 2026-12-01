@@ -60,6 +60,28 @@
             <div class="text-xs text-slate-500 mt-3">{{ __('Riders: in Employees, tick “Can do home delivery” on waiters / delivery staff. Online team: give people the “Online Support (orders)” role.') }} · <a href="{{ route('delivery.index') }}" class="text-brand-700 font-semibold">{{ __('Open the delivery board') }}</a></div>
           </div>
         @endif
+        @if($title === 'Requests & approvals')
+          <div class="mt-4 text-sm rounded-lg bg-slate-50 border p-3 flex flex-wrap items-center gap-2">{{ __('Who approves, who pays an advance and who closes each kind of request is designed in the flow designer.') }}
+            <a href="{{ route('setup.rules') }}" class="btn btn-dark btn-sm ml-auto">⚙ {{ __('Open approval flows') }}</a></div>
+        @endif
+        @if($title === 'Profit share & wallets')
+          <div class="mt-4 text-sm rounded-lg bg-slate-50 border p-3 flex flex-wrap items-center gap-2">{{ __('Which products share profit, how much to the waiter and to each role, branch by branch.') }}
+            <a href="{{ route('share.rules') }}" class="btn btn-dark btn-sm ml-auto">💰 {{ __('Open profit share rules') }}</a> <a href="{{ route('wallet.withdrawals') }}" class="btn btn-light btn-sm">{{ __('Withdrawal requests') }}</a></div>
+        @endif
+        @if($title === 'Attendance')
+          @php($methods = \App\Support\AttendanceRules::methods())
+          <div class="mt-5 border-t pt-4">
+            <div class="font-semibold">{{ __('How each role checks in') }}</div>
+            <div class="text-xs text-slate-500 mb-2">{{ __('GPS = on their own phone inside the branch area. Face = scanned on the branch phone (cashier / manager). Both = either works.') }}</div>
+            <div class="grid sm:grid-cols-2 gap-2">
+              @foreach(\App\Models\Role::orderBy('name')->get() as $role)
+                <label class="flex items-center gap-2 rounded-lg border p-2"><span class="flex-1 text-sm">{{ $role->name }}</span>
+                  <select name="att_method[{{ $role->key }}]" class="inp !w-32 !py-1">@foreach(['BOTH' => 'GPS or face', 'GPS' => 'GPS only', 'FACE' => 'Face only'] as $k => $v)<option value="{{ $k }}" @selected(($methods[$role->key] ?? 'BOTH') === $k)>{{ __($v) }}</option>@endforeach</select></label>
+              @endforeach
+            </div>
+            <div class="text-xs text-slate-500 mt-2">{{ __('Role keys for the face phone setting') }}: {{ \App\Models\Role::pluck('key')->join(', ') }}</div>
+          </div>
+        @endif
         @if($title === 'Mobile app')
           <div class="mt-4 text-sm rounded-lg bg-slate-50 border p-3">{{ __('Phones will be told to use') }}: <b>{{ \App\Support\Brand::serverUrl() }}</b> · <a href="{{ route('app.guide') }}" target="_blank" class="text-brand-700 font-semibold">{{ __('Open the app setup guide') }}</a></div>
         @endif

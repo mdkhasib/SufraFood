@@ -150,4 +150,45 @@ class InventoryController extends Controller
 
         return view('inv.deliveries', ['items' => $q->latest('id')->paginate(40)]);
     }
+
+    /** Branch daily ready-food stock report (one branch, or all branches) — print / PDF / CSV. */
+    public function readyStock(Request $r)
+    {
+        $u = $r->user();
+        // head office, and the warehouse / central kitchen that supply every branch, see all branches; branch staff their own
+        $canAll = $u->isGroupWide() || ! $u->location_id || $u->location?->type !== 'BRANCH';
+        $branches = Location::where('type', 'BRANCH')->where('active', true)->when(! $canAll, fn ($q) => $q->where('id', $u->location_id))->orderBy('name')->get();
+        $loc = $r->input('location', $canAll ? 'all' : $u->location_id);
+        if ($loc !== 'all') {
+            $loc = (int) $loc;
+            abort_unless($branches->contains('id', $loc) || ($canAll && Location::whereKey($loc)->exists()), 403);
+        }
+        abort_if($loc === 'all' && ! $canAll, 403);
+        $date = $r->input('date', today()->toDateString());
+        $category = $r->input('category') ?: null;
+        if ($loc === 'all') {
+            $all = \App\Services\StockReportService::all($date, $category);
+            $reports = array_merge($all['branches'], count($all['branches']) > 1 ? [$all['summary']] : []);
+        } else {
+            $reports = [\App\Services\StockReportService::branch($loc, $date, $category)];
+        }
+        $name = 'ready-food-stock-'.($loc === 'all' ? 'all-branches' : \Illuminate\Support\Str::slug(Location::find($loc)?->name)).'-'.$date;
+        if ($r->boolean('csv')) {
+            $out = fopen('php://temp', 'w+');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Branch', 'Date', 'Item', 'Unit', 'Price B', 'Opening C', 'Requisition E', 'New G', 'Total I', 'Sold K', 'Wasted M', 'Returned', 'Should remain O', 'Counted P', 'Shortage R', 'Shortage ৳ S']);
+            foreach ($reports as $rep) {
+                foreach ($rep['rows'] as $row) {
+                    fputcsv($out, [$rep['location']?->name ?? 'All branches', $rep['date']->toDateString(), $row['item_en'], $row['unit'], $row['price'], $row['c'], $row['e'], $row['g'], $row['i'], $row['k'], $row['m'], $row['ret'], $row['o'], $row['p'], $row['r'], $row['rv'] !== null ? round($row['rv'], 2) : null]);
+                }
+            }
+            rewind($out);
+
+            return response(stream_get_contents($out), 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="'.$name.'.csv"']);
+        }
+        $categories = Item::whereIn('type', Item::STOCK_TYPES)->whereNotNull('category')->distinct()->orderBy('category')->pluck('category');
+
+        return view('inv.ready-stock', ['reports' => $reports, 'branches' => $branches, 'loc' => $loc, 'canAll' => $canAll, 'date' => $date, 'category' => $category,
+            'categories' => $categories, 'logo' => \App\Support\Brand::logoUrl(), 'filename' => $name.'.pdf']);
+    }
 }

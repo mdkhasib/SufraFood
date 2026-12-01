@@ -50,7 +50,8 @@ class RequisitionController extends Controller
                     'PURCHASE' => ['RAW', 'CONSUMABLE', 'ASSET'],
                     'TRANSFER' => ['RAW', 'SEMI', 'CONSUMABLE'],
                 };
-                $types[] = ['key' => $key, 'label' => $t[0], 'item_types' => $itemTypes, 'free_text' => $key === 'REPAIR'];
+                $types[] = ['key' => $key, 'label' => $t[0], 'item_types' => $itemTypes, 'free_text' => $key === 'REPAIR', 'advance' => RequisitionService::advanceAllowed($key),
+                    'categories' => \App\Models\RequestCategory::where('base_type', $key)->where('active', true)->orderBy('name')->get(['id', 'name', 'allow_advance'])];
             }
         }
 
@@ -78,7 +79,7 @@ class RequisitionController extends Controller
     public function store(Request $r)
     {
         $r->validate(['type' => 'required|string', 'lines' => 'required|array|min:1']);
-        $req = RequisitionService::create($r->user(), $r->only('type', 'lines', 'needed_by', 'priority', 'notes', 'to_location_id', 'from_location_id'));
+        $req = RequisitionService::create($r->user(), $r->only('type', 'lines', 'needed_by', 'priority', 'notes', 'to_location_id', 'from_location_id', 'category_id', 'advance_amount', 'advance_note'));
 
         return ['message' => $req->number.' sent', 'requisition' => P::requisition($req, $r->user())];
     }
@@ -112,6 +113,8 @@ class RequisitionController extends Controller
             'receive' => RequisitionService::receive($requisition, $u, $qtys, $r->input('note')),
             'complete' => RequisitionService::complete($requisition, $u, $r->input('note')),
             'cancel' => RequisitionService::cancel($requisition, $u, $r->input('reason')),
+            'forward' => RequisitionService::forwardToKitchen($requisition, $u, $r->boolean('all')),
+            'close' => RequisitionService::close($requisition, $u, $r->filled('final_amount') ? (float) $r->input('final_amount') : null, $r->input('note')),
             default => throw new BizException('Unknown action.'),
         };
         $msg = $action === 'shortage' ? 'Purchase request '.$result->number.' raised' : 'Done';
@@ -141,7 +144,7 @@ class RequisitionController extends Controller
             $requester = $m->requester ?? $m->user ?? null;
 
             return [
-                'id' => $s->id, 'level' => $s->level, 'type' => ApprovalService::typeOf($m), 'title' => ApprovalService::titleOf($m),
+                'id' => $s->id, 'level' => $s->level, 'kind' => $s->kind, 'label' => $s->label, 'advance' => $m instanceof Requisition ? (float) $m->advance_amount : 0, 'type' => ApprovalService::typeOf($m), 'title' => ApprovalService::titleOf($m),
                 'amount' => ApprovalService::amountOf($m), 'requester' => $requester?->name, 'since' => $s->updated_at->diffForHumans(),
                 'overdue' => $s->due_at && $s->due_at->isPast(),
                 'requisition_id' => $m instanceof Requisition ? $m->id : null,
@@ -152,7 +155,7 @@ class RequisitionController extends Controller
 
     public function act(Request $r, ApprovalStep $step)
     {
-        ApprovalService::act($step, $r->user(), $r->boolean('approve'), $r->input('comment'));
+        ApprovalService::act($step, $r->user(), $r->boolean('approve'), $r->input('comment'), $r->only('money_account_id', 'amount', 'reference'));
 
         return ['message' => $r->boolean('approve') ? 'Approved' : 'Rejected'];
     }

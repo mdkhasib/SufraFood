@@ -240,6 +240,15 @@ class TaskService
     }
 
     /** Create today's recurring checklist tasks (idempotent). */
+    /**
+     * Recurring checklists → today's tasks. A checklist repeats daily, on chosen weekdays, or every N months on a
+     * day of the month (e.g. fire extinguisher check every 3 months), at one or more times of day, and goes to
+     *   PERSON    one person
+     *   TEAM_LEAD the on-shift team of a lead (old style: one task for the lead or the first on shift)
+     *   TEAM_ONE  a team: one task for whoever leads / is first on shift
+     *   TEAM_ALL  a team: everyone on shift gets it (e.g. kitchen cleaning morning and night)
+     *   ROLE      everyone with a role at the location — or at every branch (e.g. all branch managers)
+     */
     public static function generateRecurring(?Carbon $date = null): int
     {
         $date = ($date ?? today())->copy()->startOfDay();
@@ -248,30 +257,28 @@ class TaskService
             if ($tpl->last_generated_for && $tpl->last_generated_for->gte($date)) {
                 continue;
             }
-            if (! \App\Support\Features::enabled('tasks.recurring', $tpl->location_id)) {
-                continue;
-            }
-            if ($tpl->recurrence === 'WEEKLY' && ! in_array((string) $date->dayOfWeek, explode(',', (string) $tpl->weekdays))) {
+            if (! static::templateDueOn($tpl, $date)) {
                 $tpl->update(['last_generated_for' => $date]);
                 continue;
             }
-            $due = $date->copy()->setTimeFromTimeString($tpl->due_time);
-            if ($tpl->assignee_id) {
-                $assignees = [$tpl->assignee_id];
-            } else {
-                // every on-shift member of the team lead's team (incl. the lead) at this location
-                $team = $tpl->team_lead_id ? array_merge([$tpl->team_lead_id], User::find($tpl->team_lead_id)?->subordinateIds() ?? []) : User::where('location_id', $tpl->location_id)->pluck('id')->all();
-                $assignees = Roster::whereDate('date', $date)->where('is_off', false)->whereIn('user_id', $team)->pluck('user_id')->all();
-                // claimed by one person: give it to the lead only if on shift, else first on shift
-                $assignees = $tpl->team_lead_id && in_array($tpl->team_lead_id, $assignees) ? [$tpl->team_lead_id] : array_slice($assignees, 0, 1);
-            }
-            foreach ($assignees as $uid) {
-                Task::create([
-                    'title' => $tpl->title, 'title_bn' => $tpl->title_bn, 'description' => $tpl->description,
-                    'assigned_by' => $tpl->created_by, 'assignee_id' => $uid, 'location_id' => $tpl->location_id,
-                    'template_id' => $tpl->id, 'due_at' => $due, 'proof_required' => $tpl->proof_required, 'notify_on_done' => false,
-                ]);
-                $count++;
+            $locations = $tpl->scope === 'ALL_BRANCHES'
+                ? \App\Models\Location::where('type', 'BRANCH')->where('active', true)->pluck('id')->all()
+                : [$tpl->location_id];
+            $times = array_values(array_unique(array_filter(array_merge([substr((string) $tpl->due_time, 0, 5)], array_map('trim', explode(',', (string) $tpl->due_times))))));
+            foreach ($locations as $locId) {
+                if (! $locId || ! \App\Support\Features::enabled('tasks.recurring', $locId)) {
+                    continue;
+                }
+                foreach (static::templateAssignees($tpl, (int) $locId, $date) as $uid) {
+                    foreach ($times as $time) {
+                        Task::create([
+                            'title' => $tpl->title.(count($times) > 1 ? ' ('.Carbon::parse($time)->format('h:i A').')' : ''), 'title_bn' => $tpl->title_bn, 'description' => $tpl->description,
+                            'assigned_by' => $tpl->created_by, 'assignee_id' => $uid, 'location_id' => $locId, 'team_id' => $tpl->team_id,
+                            'template_id' => $tpl->id, 'due_at' => $date->copy()->setTimeFromTimeString($time), 'proof_required' => $tpl->proof_required, 'notify_on_done' => false,
+                        ]);
+                        $count++;
+                    }
+                }
             }
             $tpl->update(['last_generated_for' => $date]);
         }
@@ -279,6 +286,59 @@ class TaskService
         return $count;
     }
 
+    public static function templateDueOn(TaskTemplate $tpl, Carbon $date): bool
+    {
+        if ($tpl->start_date && $date->lt($tpl->start_date)) {
+            return false;
+        }
+
+        return match ($tpl->recurrence) {
+            'WEEKLY' => in_array((string) $date->dayOfWeek, explode(',', (string) $tpl->weekdays)),
+            'MONTHLY' => (function () use ($tpl, $date) {
+                $day = min(max(1, (int) ($tpl->day_of_month ?: 1)), $date->daysInMonth);
+                if ($date->day !== $day) {
+                    return false;
+                }
+                $start = ($tpl->start_date ?? $tpl->created_at ?? $date)->copy()->startOfMonth();
+                $months = ($date->year - $start->year) * 12 + ($date->month - $start->month);
+
+                return $months >= 0 && $months % max(1, (int) ($tpl->every_months ?: 1)) === 0;
+            })(),
+            default => true,
+        };
+    }
+
+    /** Who gets today's task from a checklist at one location. */
+    public static function templateAssignees(TaskTemplate $tpl, int $locId, Carbon $date): array
+    {
+        $onShift = fn (array $ids) => Roster::whereDate('date', $date)->where('is_off', false)->whereIn('user_id', $ids)->pluck('user_id')->all();
+        $mode = $tpl->assign_mode ?: ($tpl->assignee_id ? 'PERSON' : 'TEAM_LEAD');
+
+        switch ($mode) {
+            case 'PERSON':
+                return array_filter([$tpl->assignee_id]);
+            case 'ROLE':
+                return User::where('status', 'ACTIVE')->where('location_id', $locId)->whereHas('role', fn ($q) => $q->where('key', $tpl->role_key))->pluck('id')->all();
+            case 'TEAM_ONE':
+            case 'TEAM_ALL':
+                $team = \App\Models\Team::find($tpl->team_id);
+                if (! $team) {
+                    return [];
+                }
+                $all = array_values(array_unique(array_filter(array_merge([$team->lead_id], $team->memberIds()))));
+                $on = $onShift($all);
+                if ($mode === 'TEAM_ALL') {
+                    return $on ?: $all; // nobody rostered → the whole team
+                }
+
+                return [$team->lead_id && (in_array($team->lead_id, $on) || ! $on) ? $team->lead_id : ($on[0] ?? $all[0] ?? null)];
+            default: // TEAM_LEAD (old checklists)
+                $team = $tpl->team_lead_id ? array_merge([$tpl->team_lead_id], User::find($tpl->team_lead_id)?->subordinateIds() ?? []) : User::where('location_id', $locId)->pluck('id')->all();
+                $on = $onShift($team);
+
+                return $tpl->team_lead_id && in_array($tpl->team_lead_id, $on) ? [$tpl->team_lead_id] : array_slice($on, 0, 1);
+        }
+    }
     /** Escalate overdue tasks once: notify assigner and the assigner's manager. */
     public static function escalateOverdue(): int
     {

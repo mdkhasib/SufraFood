@@ -12,9 +12,15 @@ class ApprovalRule extends Model
     {
         return [
             'levels' => 'array',
+            'active' => 'boolean',
             'min_amount' => 'float',
             'max_amount' => 'float',
         ];
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(RequestCategory::class, 'category_id');
     }
 
     public function location()

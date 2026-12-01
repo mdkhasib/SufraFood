@@ -53,7 +53,7 @@ class QrOrderService
     }
 
     /** The bill a QR order belongs to: the cashier on duty at the branch (else the branch head). */
-    protected static function owner(int $locationId): array
+    public static function owner(int $locationId): array
     {
         $shift = CashierShift::where('location_id', $locationId)->whereNull('closed_at')->latest('id')->first();
         if ($shift) {
@@ -178,7 +178,7 @@ class QrOrderService
             ->where('created_at', '>=', now()->subHours(6))->orderBy('id')->get()
             ->map(fn ($c) => ['id' => $c->id, 'table' => $c->table?->name, 'branch' => $c->location?->name, 'type' => $c->type, 'label' => $c->label(), 'note' => $c->note,
                 'status' => $c->status, 'by' => $c->answeredBy?->name, 'at' => $c->created_at->format('h:i A'), 'mins' => (int) $c->created_at->diffInMinutes(now())]);
-        $orders = PosOrder::with('lines.item', 'table', 'location')->whereIn('location_id', $locationIds)->where('source', 'QR')->where('status', 'OPEN')
+        $orders = PosOrder::with('lines.item', 'table', 'location', 'waiter')->whereIn('location_id', $locationIds)->whereIn('source', ['QR', 'WAITER'])->where('status', 'OPEN')
             ->where('created_at', '>=', now()->subHours(8))->orderBy('id')->get();
 
         return [

@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\OpsController as Ops;
 use App\Http\Controllers\Api\PeopleController as People;
 use App\Http\Controllers\Api\PurchaseController as Pur;
 use App\Http\Controllers\Api\RequisitionController as Req;
+use App\Http\Controllers\Api\StaffController as Staff;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [Auth::class, 'login'])->middleware('throttle:20,1');
@@ -79,6 +80,22 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/purchase/requests', [Pur::class, 'requests'])->middleware('perm:purchase.manage');
     Route::get('/purchase/options', [Pur::class, 'options'])->middleware('perm:purchase.manage');
     Route::post('/purchase/requests/{requisition}/assign', [Pur::class, 'assign'])->middleware('perm:purchase.manage');
+
+    // waiter app, my wallet, shift swaps, face attendance
+    Route::get('/waiter/tables', [Staff::class, 'waiterBoard']);
+    Route::get('/waiter/menu', [Staff::class, 'menu']);
+    Route::post('/waiter/orders', [Staff::class, 'waiterOrder'])->middleware('throttle:30,1');
+    Route::get('/my-wallet', [Staff::class, 'wallet']);
+    Route::post('/my-wallet/withdraw', [Staff::class, 'withdraw']);
+    Route::post('/me/payout', [Staff::class, 'payout']);
+    Route::get('/shift-swaps', [Staff::class, 'swaps']);
+    Route::post('/shift-swaps', [Staff::class, 'swapRequest'])->middleware('perm:shifts.swap');
+    Route::post('/shift-swaps/{swap}/{action}', [Staff::class, 'swapAct'])->where('action', 'accept|decline|approve|reject|cancel');
+    Route::get('/face/staff', [Staff::class, 'faceStaff']);
+    Route::post('/face/enrol', [Staff::class, 'faceEnrol']);
+    Route::post('/face/punch', [Staff::class, 'facePunch'])->middleware('throttle:40,1');
+    Route::get('/face/pending', [Staff::class, 'facePending']);
+    Route::post('/face/{user}/verify', [Staff::class, 'faceVerify']);
 
     // deliveries & production
     Route::get('/deliveries', [Ops::class, 'deliveries'])->middleware('perm:dispatch.drive');

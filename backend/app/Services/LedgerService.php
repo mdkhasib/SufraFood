@@ -18,15 +18,15 @@ class LedgerService
     public const CHART = [
         ['1010', 'Cash in Hand', 'ASSET'], ['1020', 'Bank Accounts', 'ASSET'], ['1030', 'MFS Wallets', 'ASSET'],
         ['1040', 'Petty Cash', 'ASSET'], ['1050', 'POS Cash Drawers', 'ASSET'], ['1060', 'Card Clearing', 'ASSET'],
-        ['1100', 'Accounts Receivable (Catering)', 'ASSET'], ['1200', 'Inventory', 'ASSET'], ['1300', 'Employee Advances', 'ASSET'],
+        ['1100', 'Accounts Receivable (Catering)', 'ASSET'], ['1200', 'Inventory', 'ASSET'], ['1300', 'Employee Advances', 'ASSET'], ['1310', 'Supplier Advances', 'ASSET'],
         ['2000', 'Accounts Payable (Vendors)', 'LIABILITY'], ['2100', 'Employee Payables (Refunds)', 'LIABILITY'],
-        ['2200', 'Salary Payable', 'LIABILITY'], ['2300', 'VAT Payable', 'LIABILITY'],
+        ['2200', 'Salary Payable', 'LIABILITY'], ['2300', 'VAT Payable', 'LIABILITY'], ['2400', 'Staff Wallets (profit share)', 'LIABILITY'],
         ['3000', 'Owner Equity / Opening Balance', 'EQUITY'],
         ['4000', 'Food Sales', 'INCOME'], ['4100', 'Catering Revenue', 'INCOME'], ['4200', 'Service Charge Income', 'INCOME'],
         ['5000', 'Cost of Goods Sold', 'EXPENSE'], ['5100', 'Wastage & Stock Loss', 'EXPENSE'],
         ['6000', 'Salaries & Wages', 'EXPENSE'], ['6100', 'Rent', 'EXPENSE'], ['6200', 'Utilities', 'EXPENSE'],
         ['6300', 'Gas & Fuel', 'EXPENSE'], ['6400', 'Repairs & Maintenance', 'EXPENSE'], ['6500', 'Transport', 'EXPENSE'],
-        ['6900', 'Other Expenses', 'EXPENSE'],
+        ['6600', 'Staff Profit Share', 'EXPENSE'], ['6900', 'Other Expenses', 'EXPENSE'],
     ];
 
     protected static array $ids = [];

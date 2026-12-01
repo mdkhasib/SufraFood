@@ -24,7 +24,7 @@ class PosController extends Controller
             ->map(fn ($i) => $i->only(['id', 'code', 'name', 'name_bn', 'category', 'sale_price']) + ['img' => $i->imageUrl()]);
         $tables = DiningTable::where('location_id', $shift?->location_id ?? $u->location_id)->get(['id', 'name', 'seats']);
         $methods = PaymentMethod::where('active', true)->get(['id', 'name', 'type']);
-        $open = $shift ? PosOrder::with('lines.item', 'table')->where(fn ($w) => $w->where('cashier_shift_id', $shift->id)->orWhere(fn ($x) => $x->where('location_id', $shift->location_id)->where('source', 'QR')))->where('status', 'OPEN')->where(fn ($w) => $w->whereNull('delivery_status')->orWhereIn('delivery_status', ['COOKING', 'READY']))->get() : collect();
+        $open = $shift ? PosOrder::with('lines.item', 'table', 'waiter')->where(fn ($w) => $w->where('cashier_shift_id', $shift->id)->orWhere(fn ($x) => $x->where('location_id', $shift->location_id)->whereIn('source', ['QR', 'WAITER'])))->where('status', 'OPEN')->where(fn ($w) => $w->whereNull('delivery_status')->orWhereIn('delivery_status', ['COOKING', 'READY']))->get() : collect();
         $branches = $u->isGroupWide() ? Location::where('type', 'BRANCH')->get() : collect();
         $cfg = ['vat' => (float) Features::setting('pos.vat_percent', 5), 'sc' => (float) Features::setting('pos.service_charge_percent', 0), 'discount_limit' => $u->is_super_admin ? 100 : (float) ($u->discount_limit ?? 0), 'delivery' => \App\Support\Delivery::on(), 'qr' => \App\Services\QrOrderService::on() && $u->hasPerm('pos.table_calls'),
             'offline' => (bool) (int) Features::setting('pos.offline_enabled', 1), 'sync_minutes' => max(1, (int) Features::setting('pos.sync_minutes', 10)),
@@ -163,6 +163,14 @@ class PosController extends Controller
         \App\Services\TableWaiterService::foodReady($line->order);
 
         return ['ok' => true];
+    }
+
+    /** A waiter took this order in the app: the cashier sends it to the kitchen. */
+    public function sendKot(Request $r, PosOrder $order)
+    {
+        $o = \App\Services\WaiterOrderService::sendKot($order, $r->user());
+
+        return ['ok' => true, 'order' => $o->load('waiter'), 'message' => 'KOT sent to the kitchen'];
     }
 
     /** "All ready": every waiting item of one order. */

@@ -3,6 +3,7 @@
 use App\Models\ApprovalStep;
 use App\Services\ApprovalService;
 use App\Services\AttendanceService;
+use App\Services\ExpiryService;
 use App\Services\Notifier;
 use App\Services\RequisitionService;
 use App\Services\TaskService;
@@ -24,6 +25,7 @@ Artisan::command('ops:tick', function () {
         'auto_checkouts' => AttendanceService::autoClose(),
         'standing_created' => RequisitionService::generateStanding(),
         'standing_submitted' => RequisitionService::submitDueStanding(),
+        'expiry_alerts' => ExpiryService::alerts(),
     ];
     $sla = 0;
     foreach (ApprovalStep::where('status', 'PENDING')->whereNotNull('due_at')->where('due_at', '<', now())->get() as $step) {

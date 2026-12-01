@@ -107,12 +107,10 @@ class TableWaiterService
     /** Kitchen finished a dine-in order: tell the table's waiters to serve it. */
     public static function foodReady(PosOrder $o): void
     {
-        if (! $o->dining_table_id || $o->lines()->where('kot_status', 'NEW')->exists()) {
+        if (! $o->dining_table_id || $o->lines()->whereIn('kot_status', ['NEW', 'HOLD'])->exists()) {
             return;
         }
-        $t = $o->table;
-        foreach ($t ? static::waiters($t) : [] as $w) {
-            Notifier::send($w, '✅ Food ready · Table '.$t->name, $o->number.' — collect it from the kitchen and serve', 'success', '/tasks');
-        }
+        // the waiter who took it (or the table's waiters) gets a "serve table X" task, which also tells them
+        WaiterOrderService::serveTask($o);
     }
 }

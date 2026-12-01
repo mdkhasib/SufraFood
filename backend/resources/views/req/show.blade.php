@@ -13,6 +13,13 @@
 @if($data['waiting_on'])<div class="mb-4 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 px-4 py-2 text-sm">⏳ <b>Waiting:</b> {{ $data['waiting_on'] }}</div>@endif
 @if($data['reject_reason'])<div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-800 px-4 py-2 text-sm">Rejected: {{ $data['reject_reason'] }}</div>@endif
 @if($data['notes'])<div class="mb-4 text-sm text-slate-600">📝 {{ $data['notes'] }}</div>@endif
+@if($data['category'])<div class="mb-2 text-sm">🏷 {{ __('Category') }}: <b>{{ $data['category'] }}</b></div>@endif
+@if($data['advance'])
+  <div class="mb-4 rounded-lg border px-4 py-2 text-sm {{ $data['advance']['paid'] !== null ? 'bg-green-50 border-green-200 text-green-900' : 'bg-amber-50 border-amber-200 text-amber-900' }}">💸 {{ __('Advance asked') }} <b>{{ $U::tk($data['advance']['asked']) }}</b>@if($data['advance']['note']) · {{ $data['advance']['note'] }}@endif
+    · @if($data['advance']['paid'] !== null)<b>{{ __('paid') }} {{ $U::tk($data['advance']['paid']) }}</b> {{ $data['advance']['paid_at'] }}@if($data['advance']['ref']) · ref {{ $data['advance']['ref'] }}@endif @else {{ __('not paid yet') }}@endif</div>
+@endif
+@if($data['closer'] && ! $data['closed'])<div class="mb-4 text-sm text-slate-600">🔒 {{ __('Closed at the end by') }}: <b>{{ $data['closer'] }}</b></div>@endif
+@if($data['closed'])<div class="mb-4 rounded-lg bg-slate-50 border px-4 py-2 text-sm">🔒 {{ __('Closed by') }} <b>{{ $data['closed']['by'] }}</b> · {{ $data['closed']['at'] }}@if($data['closed']['final_amount'] !== null) · {{ __('final cost') }} <b>{{ $U::tk($data['closed']['final_amount']) }}</b>@endif @if($data['closed']['note']) · {{ $data['closed']['note'] }}@endif</div>@endif
 
 <div class="grid lg:grid-cols-3 gap-4">
 <div class="lg:col-span-2 space-y-4">
@@ -45,12 +52,25 @@
   <div class="flex flex-wrap gap-2">
     @if(in_array('submit',$A))<form method="post" action="{{ route('req.action', [$req,'submit']) }}">@csrf<button class="btn btn-primary">Submit now</button></form>@endif
     @if(in_array('shortage',$A))<form method="post" action="{{ route('req.action', [$req,'shortage']) }}">@csrf<button class="btn btn-dark">🛒 Raise purchase for shortage</button></form>@endif
+    @if(in_array('forward',$A))
+      <form method="post" action="{{ route('req.action', [$req,'forward']) }}" class="flex gap-1 items-center">@csrf<button class="btn btn-dark">🍳 {{ __('Send to central kitchen') }}</button>
+        <label class="text-xs flex items-center gap-1"><input type="checkbox" name="all" value="1"> {{ __('all of it (not only what the warehouse lacks)') }}</label></form>
+    @endif
+    @if(in_array('close',$A))
+      <form method="post" action="{{ route('req.action', [$req,'close']) }}" class="flex flex-wrap gap-1 items-center rounded-lg border border-green-200 bg-green-50 p-2">@csrf
+        <b class="text-sm">🔒 {{ __('Close') }}:</b>
+        <input name="final_amount" type="number" step="any" class="inp !w-32" placeholder="{{ __('final cost ৳') }}">
+        <input name="note" class="inp !w-56" placeholder="{{ __('all done? note') }}">
+        <button class="btn btn-green">✓ {{ __('Close request') }}</button></form>
+    @endif
     @if(in_array('complete',$A))<form method="post" action="{{ route('req.action', [$req,'complete']) }}" class="flex gap-1">@csrf<input name="note" class="inp !w-56" placeholder="what was done"><button class="btn btn-green">Mark repaired</button></form>@endif
     @if(in_array('reject',$A))<form method="post" action="{{ route('req.action', [$req,'reject']) }}" class="flex gap-1">@csrf<input name="reason" class="inp !w-56" placeholder="reason" required><button class="btn btn-red">Reject</button></form>@endif
     @if(in_array('cancel',$A))<form method="post" action="{{ route('req.action', [$req,'cancel']) }}" onsubmit="return confirm('Cancel this request?')">@csrf<button class="btn btn-light">Cancel request</button></form>@endif
   </div>
 
-  @if($myStep)
+  @if($myStep && $myStep->kind === 'ADVANCE')
+    <a href="{{ route('approvals') }}" class="card p-4 block border-amber-300 bg-amber-50 text-amber-900 font-semibold">💸 {{ __('You pay the advance for this request — open Approvals to record the payment') }} →</a>
+  @elseif($myStep)
   <form method="post" action="{{ route('approvals.act', $myStep) }}" class="card p-4 flex flex-wrap gap-2 items-center border-amber-300">@csrf
     <b>Your approval (level {{ $myStep->level }}):</b><input name="comment" class="inp !w-64" placeholder="comment / reason">
     <button name="decision" value="approve" class="btn btn-green">✓ Approve</button><button name="decision" value="reject" class="btn btn-red">✕ Reject</button>
@@ -84,7 +104,7 @@
 <div class="space-y-4">
   @if(count($data['approvals']))
   <div class="card p-4"><div class="font-semibold mb-2">Approvals</div>
-    @foreach($data['approvals'] as $s)<div class="text-sm py-1 border-b last:border-0">L{{ $s['level'] }} · {{ $s['approver'] }} {!! $U::badge($s['status']) !!}<div class="text-xs text-slate-500">{{ $s['by'] }} {{ $s['at'] }} {{ $s['comment'] ? '· “'.$s['comment'].'”' : '' }}</div></div>@endforeach
+    @foreach($data['approvals'] as $s)<div class="text-sm py-1 border-b last:border-0">{{ $s['kind'] === 'ADVANCE' ? '💸' : 'L'.$s['level'] }} · {{ $s['label'] ?: $s['approver'] }} {!! $U::badge($s['status']) !!}<div class="text-xs text-slate-500">{{ $s['by'] }} {{ $s['at'] }} {{ $s['comment'] ? '· “'.$s['comment'].'”' : '' }}</div></div>@endforeach
   </div>
   @endif
   @if(count($data['parents']) || count($data['children']))

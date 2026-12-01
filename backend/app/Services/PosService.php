@@ -106,7 +106,7 @@ class PosService
         $change = round($sum - $o->total, 2);
         $at = $at ? \Illuminate\Support\Carbon::parse($at) : now();
         // a QR (table) bill or a bill with no shift is paid into the shift of the cashier who takes the money
-        if (($o->source === 'QR' || ! $o->cashier_shift_id) && ($s = static::currentShift($u)) && $s->location_id === $o->location_id) {
+        if ((in_array($o->source, ['QR', 'WAITER']) || ! $o->cashier_shift_id) && ($s = static::currentShift($u)) && $s->location_id === $o->location_id) {
             $o->update(['cashier_id' => $u->id, 'cashier_shift_id' => $s->id]);
         }
         DB::transaction(function () use ($o, $u, $payments, $change, $at) {
@@ -158,6 +158,8 @@ class PosService
             LedgerService::post('POS sale '.$o->number, $lines, $o, $loc, $at);
             $o->update(['status' => 'PAID', 'paid_at' => $at] + ($o->delivery_status && $o->delivery_status !== 'DELIVERED' ? ['payment_mode' => 'PREPAID'] : []));
         });
+
+        WalletService::shareOrder($o->fresh()); // profit share on pushed products → staff wallets
 
         return $o->fresh('lines.item', 'payments.paymentMethod');
     }

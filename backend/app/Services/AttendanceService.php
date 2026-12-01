@@ -114,6 +114,9 @@ class AttendanceService
         if (! $u->hasPerm('attendance.self')) {
             throw new BizException('Attendance is not enabled for you.');
         }
+        if (! \App\Support\AttendanceRules::gpsAllowed($u)) {
+            throw new BizException('Your attendance is by face: look at the branch phone (cashier / manager).');
+        }
         static::guardGps($u, $accuracy, $mocked);
         static::guardDevice($u, $deviceId);
         if (Attendance::where('user_id', $u->id)->whereDate('date', today())->exists()) {
@@ -196,6 +199,36 @@ class AttendanceService
         $ot = max(0, $worked - $planned - (int) ($roster?->shift?->break_minutes ?? 0));
         $otStatus = ($ot >= 30 && $att->user && $att->user->featureOn('attendance.overtime')) ? 'PENDING' : 'NONE';
         $att->update(['check_out_at' => $out, 'worked_minutes' => $worked, 'ot_minutes' => $otStatus === 'PENDING' ? $ot : 0, 'ot_status' => $otStatus, 'auto_closed' => $auto]);
+    }
+
+    // ---------------- Face (branch phone) ----------------
+
+    /** The branch phone recognised $u: check them in. The phone itself must be inside the branch area. */
+    public static function faceCheckIn(User $kiosk, User $u, float $lat, float $lng, ?float $accuracy, float $score, ?string $photo = null): Attendance
+    {
+        static::guardGps($kiosk, $accuracy, false);
+        $roster = static::rosterFor($u);
+        [$locId, $dist, $label, $inside] = static::resolvePlace($u, $roster, $lat, $lng);
+        if (! $inside) {
+            throw new BizException("The branch phone is {$dist} m from {$label}. Face attendance works only inside the work area.");
+        }
+        $now = now();
+        $late = static::lateMinutes($roster, $now);
+        $att = Attendance::create([
+            'user_id' => $u->id, 'date' => today(), 'location_id' => $locId, 'check_in_at' => $now,
+            'in_lat' => $lat, 'in_lng' => $lng, 'in_accuracy' => $accuracy, 'in_distance_m' => $dist,
+            'method' => 'FACE', 'by_user_id' => $kiosk->id, 'kiosk_user_id' => $kiosk->id, 'face_score' => $score, 'in_photo' => $photo,
+            'status' => $late ? 'LATE' : 'PRESENT', 'late_minutes' => $late,
+        ]);
+        Audit::log('attendance.face_checkin', $att, null, ['kiosk' => $kiosk->id, 'score' => $score]);
+        static::alertArrival($u, $att, $label);
+
+        return $att;
+    }
+
+    public static function faceCheckOut(User $kiosk, User $u, float $lat, float $lng, ?float $accuracy): Attendance
+    {
+        return static::checkOut($u, $lat, $lng, $accuracy, false, $kiosk);
     }
 
     // ---------------- Proxy ----------------
@@ -430,15 +463,20 @@ class AttendanceService
 
     // ---------------- Scheduled checks ----------------
 
+    /**
+     * Someone on the roster has not checked in N minutes after the shift start (Company settings, default 15):
+     * tell the branch manager (and their own manager). When the branch manager is the one missing, tell their boss.
+     */
     public static function noShowCheck(): int
     {
         $n = 0;
-        $grace = (int) Features::setting('attendance.grace_minutes', 10);
-        foreach (Roster::with('shift', 'user')->whereDate('date', today())->where('is_off', false)->where('no_show_notified', false)->whereNotNull('shift_template_id')->get() as $r) {
+        $after = max((int) Features::setting('attendance.grace_minutes', 10), (int) Features::setting('attendance.no_show_minutes', 15));
+        $bossAlert = (bool) (int) Features::setting('attendance.boss_alert', 1);
+        foreach (Roster::with('shift', 'user.role')->whereDate('date', today())->where('is_off', false)->where('no_show_notified', false)->whereNotNull('shift_template_id')->get() as $r) {
             if (! $r->user || ! $r->user->featureOn('attendance.no_show_alert')) {
                 continue;
             }
-            $start = Carbon::parse(today()->toDateString().' '.$r->shift->start_time)->addMinutes($grace);
+            $start = Carbon::parse(today()->toDateString().' '.$r->shift->start_time)->addMinutes($after);
             if (now()->lt($start)) {
                 continue;
             }
@@ -446,15 +484,23 @@ class AttendanceService
                 $r->update(['no_show_notified' => true]);
                 continue;
             }
-            $locMgr = Location::find($r->location_id ?? $r->user->location_id)?->manager_id;
-            Notifier::send(array_filter([$r->user->manager_id, $locMgr]), "🔴 {$r->user->name} not checked in", 'Shift '.substr($r->shift->start_time, 0, 5).' · '.$r->shift->name, 'warning', '/attendance/team');
-            $r->update(['no_show_notified' => true]);
+            $loc = Location::find($r->location_id ?? $r->user->location_id);
+            $isHead = $loc && (int) $loc->manager_id === (int) $r->user_id || $r->user->role?->key === 'branch_manager';
+            $to = collect([$loc?->manager_id, $r->user->manager_id])->filter()->reject(fn ($id) => (int) $id === (int) $r->user_id)->unique()->all();
+            if ($isHead && $bossAlert) {
+                // the branch manager is missing: their boss (and the boss's boss if there is none) must know
+                $boss = $r->user->manager_id ?: User::find($r->user->manager_id)?->manager_id;
+                $to = collect($to)->push($boss)->filter()->unique()->all();
+                Notifier::send($to, "🔴 Branch manager {$r->user->name} has not arrived", ($loc?->name ?? '').' · shift '.substr($r->shift->start_time, 0, 5).' · '.$after.' min late', 'warning', '/attendance/team');
+            } else {
+                Notifier::send($to, "🔴 {$r->user->name} not checked in", ($loc?->name ? $loc->name.' · ' : '').'Shift '.substr($r->shift->start_time, 0, 5).' · '.$r->shift->name.' · '.$after.' min', 'warning', '/attendance/team');
+            }
+            $r->update(['no_show_notified' => true, 'boss_notified' => $isHead && $bossAlert]);
             $n++;
         }
 
         return $n;
     }
-
     public static function autoClose(): int
     {
         $n = 0;

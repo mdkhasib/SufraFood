@@ -83,6 +83,9 @@ class ScenarioSeeder extends Seeder
 
     public function run(): void
     {
+        // the demo history was made with branch food orders going straight to the central kitchen
+        // (the warehouse hub is switched on again for the demo SQL export; tests switch it on where they need it)
+        Features::setSetting('requisitions.warehouse_hub', 0);
         Features::flush();
         $cash = MoneyAccount::where('name', 'HO Main Cash')->first();
         $brac = MoneyAccount::where('name', 'like', 'BRAC%')->first();

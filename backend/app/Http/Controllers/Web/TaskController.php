@@ -76,26 +76,51 @@ class TaskController extends Controller
     public function templates(Request $r)
     {
         $u = $r->user();
-        $q = TaskTemplate::with('location', 'assignee', 'teamLead', 'creator');
+        $q = TaskTemplate::with('location', 'assignee', 'teamLead', 'creator', 'team');
         if (! $u->isGroupWide()) {
-            $q->where('location_id', $u->location_id);
+            $q->where(fn ($w) => $w->where('location_id', $u->location_id)->orWhere('scope', 'ALL_BRANCHES'));
         }
-        $people = User::where('status', 'ACTIVE')->where('is_super_admin', false)->when(! $u->isGroupWide(), fn ($w) => $w->where('location_id', $u->location_id))->orderBy('name')->get();
+        $people = User::with('location')->where('status', 'ACTIVE')->where('is_super_admin', false)->when(! $u->isGroupWide(), fn ($w) => $w->where('location_id', $u->location_id))->orderBy('name')->get();
+        $teams = \App\Models\Team::with('location')->where('active', true)->when(! $u->isGroupWide(), fn ($w) => $w->where('location_id', $u->location_id))->orderBy('name')->get();
 
-        return view('tasks.templates', ['items' => $q->orderBy('location_id')->orderBy('due_time')->get(), 'people' => $people, 'locations' => $u->isGroupWide() ? Location::pluck('name', 'id') : Location::where('id', $u->location_id)->pluck('name', 'id')]);
+        return view('tasks.templates', [
+            'items' => $q->orderBy('location_id')->orderBy('due_time')->get(), 'people' => $people, 'teams' => $teams,
+            'roles' => \App\Models\Role::orderBy('name')->pluck('name', 'key'), 'canAllBranches' => $u->isGroupWide(),
+            'locations' => $u->isGroupWide() ? Location::orderBy('name')->pluck('name', 'id') : Location::where('id', $u->location_id)->pluck('name', 'id'),
+        ]);
     }
 
     public function saveTemplate(Request $r)
     {
-        $r->validate(['title' => 'required', 'location_id' => 'required', 'due_time' => 'required']);
-        if (! $r->assignee_id && ! $r->team_lead_id) {
-            throw new BizException('Choose a person or a team.');
+        $u = $r->user();
+        $r->validate(['title' => 'required', 'due_time' => 'required', 'assign_mode' => 'required|in:PERSON,TEAM_ALL,TEAM_ONE,ROLE,TEAM_LEAD', 'recurrence' => 'required|in:DAILY,WEEKLY,MONTHLY']);
+        $mode = $r->assign_mode;
+        $scope = $mode === 'ROLE' && $r->input('scope') === 'ALL_BRANCHES' && $u->isGroupWide() ? 'ALL_BRANCHES' : 'LOCATION';
+        $locationId = $scope === 'ALL_BRANCHES' ? null : (int) $r->location_id;
+        if ($scope === 'LOCATION' && (! $locationId || (! $u->isGroupWide() && $locationId !== $u->location_id))) {
+            throw new BizException('Choose your location.');
         }
-        TaskTemplate::create($r->only('title', 'title_bn', 'description', 'location_id', 'assignee_id', 'team_lead_id', 'recurrence', 'due_time') + ['weekdays' => implode(',', $r->input('weekdays', [])), 'proof_required' => $r->boolean('proof_required'), 'created_by' => $r->user()->id]);
+        match ($mode) {
+            'PERSON' => $r->assignee_id ?: throw new BizException('Choose the person.'),
+            'TEAM_ALL', 'TEAM_ONE' => $r->team_id ?: throw new BizException('Choose the team.'),
+            'ROLE' => $r->role_key ?: throw new BizException('Choose the role.'),
+            default => $r->team_lead_id ?: throw new BizException('Choose a person or a team.'),
+        };
+        if ($r->recurrence === 'WEEKLY' && ! $r->input('weekdays')) {
+            throw new BizException('Tick the weekdays.');
+        }
+        $extra = collect([$r->due_time2, $r->due_time3])->filter()->map(fn ($t) => substr($t, 0, 5))->unique()->implode(',');
+        TaskTemplate::create([
+            'title' => $r->title, 'title_bn' => $r->title_bn, 'description' => $r->description, 'location_id' => $locationId, 'scope' => $scope,
+            'assign_mode' => $mode, 'assignee_id' => $mode === 'PERSON' ? $r->assignee_id : null, 'team_id' => in_array($mode, ['TEAM_ALL', 'TEAM_ONE']) ? $r->team_id : null,
+            'role_key' => $mode === 'ROLE' ? $r->role_key : null, 'team_lead_id' => $mode === 'TEAM_LEAD' ? $r->team_lead_id : null,
+            'recurrence' => $r->recurrence, 'weekdays' => implode(',', $r->input('weekdays', [])), 'every_months' => $r->recurrence === 'MONTHLY' ? max(1, (int) $r->every_months) : null,
+            'day_of_month' => $r->recurrence === 'MONTHLY' ? min(31, max(1, (int) $r->day_of_month)) : null, 'start_date' => $r->start_date ?: today(),
+            'due_time' => $r->due_time, 'due_times' => $extra ?: null, 'proof_required' => $r->boolean('proof_required'), 'created_by' => $u->id,
+        ]);
 
-        return back()->with('ok', 'Checklist saved — it will appear in tasks every day');
+        return back()->with('ok', 'Checklist saved — the tasks appear by themselves on the days it repeats');
     }
-
     public function toggleTemplate(TaskTemplate $template)
     {
         $template->update(['active' => ! $template->active]);

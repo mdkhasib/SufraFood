@@ -163,6 +163,9 @@ class ProductionService
             $unitCost = $out > 0 ? round($cost / $out, 2) : 0;
             $po->item->update(['last_price' => $unitCost]);
             StockService::move($po->location_id, $po->item_id, $out, 'PRODUCTION_OUT', $po, $unitCost, $po->number);
+            if ($po->item->has_expiry && $out > 0) { // a batch with production / expiry date (labels can be printed from it)
+                ExpiryService::batch($po->location_id, $po->item, $out, now(), 'PRODUCTION', $po);
+            }
             $po->update(['status' => 'DONE', 'completed_at' => now(), 'started_at' => $po->started_at ?? now(), 'qty' => $out]);
         });
 

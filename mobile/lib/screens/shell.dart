@@ -5,12 +5,14 @@ import '../core/session.dart';
 import 'attendance.dart';
 import 'dashboard.dart';
 import 'deliveries.dart';
+import 'face_kiosk.dart';
 import 'me.dart';
 import 'purchases.dart';
 import 'requests.dart';
 import 'tasks.dart';
 import 'team.dart';
 import 'today.dart';
+import 'waiter.dart';
 
 class NavTab {
   final String label;
@@ -23,6 +25,9 @@ class NavTab {
 List<NavTab> tabsFor(Session s) {
   // ordered by importance; workers end up with Today · Tasks · Attendance · Me
   final tabs = <NavTab>[NavTab('Today', Icons.today, () => const TodayScreen())];
+  // waiters take orders at their tables; the branch phone (cashier / manager) scans faces for attendance
+  if (s.me?['waiter'] == true) tabs.add(NavTab('Tables', Icons.table_restaurant, () => const WaiterScreen()));
+  if (s.me?['face_kiosk'] == true) tabs.add(NavTab('Face', Icons.face_retouching_natural, () => const FaceKioskScreen()));
   if (s.can('reports.management')) tabs.add(NavTab('Dashboard', Icons.insights, () => const DashboardScreen()));
   final reqPerms = ['req.create.food_order', 'req.create.raw_material', 'req.create.supplies', 'req.create.equipment', 'req.create.repair', 'req.create.purchase', 'req.create.transfer', 'req.fulfil', 'req.receive', 'approvals.act', 'purchase.manage'];
   if (s.canAny(reqPerms) || s.groupWide) tabs.add(NavTab('Requests', Icons.inventory_2_outlined, () => const RequestsScreen()));

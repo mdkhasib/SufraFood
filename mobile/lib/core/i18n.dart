@@ -38,6 +38,32 @@ const Map<String, String> _bn = {
   'Food is ready: collect it from the kitchen': 'খাবার তৈরি: কিচেন থেকে নিয়ে যান',
   'Kitchen is preparing it. You will get a message when it is ready.': 'রান্না চলছে। তৈরি হলে মেসেজ পাবেন।',
   'Picked up from kitchen': 'কিচেন থেকে নিয়েছি', 'Wait: kitchen is preparing': 'অপেক্ষা করুন: রান্না চলছে', 'Delivered to customer': 'কাস্টমারকে পৌঁছে দিয়েছি',
+  // waiter app
+  'Tables': 'টেবিল', 'My tables': 'আমার টেবিল', 'Table': 'টেবিল', 'new order': 'নতুন অর্ডার', 'All': 'সব', 'Add items': 'আইটেম যোগ করুন',
+  'Send to cashier': 'ক্যাশিয়ারে পাঠান', 'Send to kitchen': 'কিচেনে পাঠান', 'Free — tap to take an order': 'খালি — অর্ডার নিতে চাপুন',
+  'Waiting for the cashier (KOT)': 'ক্যাশিয়ার KOT পাঠাবে', 'Note for the kitchen (less spicy, no onion…)': 'কিচেনের জন্য নোট (কম ঝাল, পেঁয়াজ ছাড়া…)',
+  'No tables yet — the branch manager gives you tables in “Table waiters”.': 'এখনো টেবিল নেই — ব্রাঞ্চ ম্যানেজার “Table waiters”-এ টেবিল দেবেন।',
+  // wallet
+  'My wallet': 'আমার ওয়ালেট', 'Wallet balance': 'ওয়ালেট ব্যালেন্স', 'Withdraw': 'উত্তোলন', 'Asked to withdraw': 'উত্তোলনের অনুরোধ',
+  'My payout numbers': 'আমার বিকাশ / নগদ নম্বর', 'My withdrawals': 'আমার উত্তোলন', 'Wallet history': 'ওয়ালেটের হিসাব',
+  'You earn when products with profit share are sold — on the orders you take and for your role at the branch.': 'প্রফিট শেয়ার আছে এমন পণ্য বিক্রি হলে আপনি টাকা পাবেন — আপনার নেওয়া অর্ডারে এবং ব্রাঞ্চে আপনার পদের জন্য।',
+  // shift swaps
+  'Shift swaps': 'শিফট বদল', 'Ask to switch a shift': 'শিফট বদলের অনুরোধ', 'To approve': 'অনুমোদন দিন', 'Agree': 'রাজি',
+  'I asked': 'আমি অনুরোধ করেছি', 'asked me': 'আমাকে অনুরোধ করেছে', 'No swaps yet': 'এখনো কোনো শিফট বদল নেই',
+  'You have no roster for the next 3 weeks yet.': 'আগামী ৩ সপ্তাহের রোস্টার এখনো নেই।',
+  // face attendance
+  'Face attendance': 'ফেস হাজিরা', 'Scan face': 'ফেস স্ক্যান', 'My face photo': 'আমার ফেস ছবি', 'Face photo': 'ফেস ছবি', 'Staff today': 'আজকের স্টাফ',
+  'Photos to check': 'যাচাইয়ের ছবি', 'Take face photo': 'ফেস ছবি তুলুন', 'Take a new face photo': 'নতুন ফেস ছবি তুলুন', 'Approved ✓': 'অনুমোদিত ✓',
+  'Waiting for the manager': 'ম্যানেজারের অপেক্ষায়', 'Not taken yet': 'এখনো তোলা হয়নি', 'Not accepted — take a new one': 'গ্রহণ হয়নি — নতুন ছবি তুলুন',
+  'Face attendance (branch phone)': 'ফেস হাজিরা (ব্রাঞ্চের ফোন)', 'Face attendance for staff': 'স্টাফদের ফেস হাজিরা',
+  'Scan this person (check in / out)': 'এই জনকে স্ক্যান করুন (ইন / আউট)', 'GPS only': 'শুধু জিপিএস',
+  'Your attendance is by face: look at the branch phone (cashier / manager).': 'আপনার হাজিরা ফেস দিয়ে: ব্রাঞ্চের ফোনে (ক্যাশিয়ার / ম্যানেজার) তাকান।',
+  'Look straight at the camera, good light, one face only': 'সোজা ক্যামেরার দিকে তাকান, ভালো আলো, একটাই মুখ',
+  'Now SMILE 😊 and press again': 'এবার হাসুন 😊 আর আবার চাপুন', 'Smile please 😊': 'একটু হাসুন 😊', 'First a normal face, no smile': 'প্রথমে স্বাভাবিক মুখ, হাসি ছাড়া',
+  'No face found — come closer, good light': 'মুখ পাওয়া যায়নি — কাছে আসুন, ভালো আলোতে', 'Only one face in the picture please': 'ছবিতে একটাই মুখ রাখুন',
+  'Look straight at the camera (do not turn or tilt your head)': 'সোজা ক্যামেরার দিকে তাকান (মাথা ঘোরাবেন না)', 'Keep your eyes open': 'চোখ খোলা রাখুন',
+  'Face not clear — try again': 'মুখ পরিষ্কার নয় — আবার চেষ্টা করুন', 'That was a different face — start again': 'অন্য মুখ — আবার শুরু করুন',
+  'Advance to pay': 'অগ্রিম দিতে হবে',
 };
 
 /// Translate a UI string to the current language (falls back to English).

@@ -14,7 +14,7 @@ class User extends Authenticatable
 
     protected $guarded = [];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'face_signature'];
 
     protected ?array $permCache = null;
 
@@ -25,6 +25,8 @@ class User extends Authenticatable
             'is_super_admin' => 'boolean',
             'is_company_admin' => 'boolean',
             'can_deliver' => 'boolean',
+            'face_signature' => 'array',
+            'face_verified_at' => 'datetime',
             'joined_at' => 'date',
             'last_seen_at' => 'datetime',
             'basic_salary' => 'float',

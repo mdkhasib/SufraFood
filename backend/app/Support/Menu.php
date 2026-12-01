@@ -21,6 +21,8 @@ class Menu
                 ['Notifications', 'notifications', 'bell', true],
                 ['My tasks', 'tasks', 'list', $p('tasks.view_own', 'tasks.view_team')],
                 ['My attendance', 'attendance.me', 'clock', $p('attendance.self')],
+                ['My wallet', 'wallet', 'wallet', \App\Services\WalletService::on() || \App\Models\StaffWalletEntry::where('user_id', $u->id)->exists()],
+                ['Shift swaps', 'swaps.index', 'repeat', $p('shifts.swap', 'shifts.manage')],
             ],
             'Team & Org' => [
                 ['Org chart', 'org', 'users', $p('teams.view')],
@@ -30,6 +32,8 @@ class Menu
                 ['Requisitions', 'req.index', 'inbox', $reqAny],
                 ['Fixed orders', 'req.standing', 'repeat', $p('req.standing')],
                 ['Stock', 'inv.stock', 'box', $p('inventory.view')],
+                ['Ready food stock report', 'inv.ready', 'file', $p('inventory.view', 'reports.management')],
+                ['Expiry & labels', 'expiry.index', 'tag', $p('inventory.view', 'production.work', 'production.manage')],
                 ['Recipes', 'inv.recipes', 'book', $p('production.manage') || ($p('inventory.manage') && $u->featureOn('production.plan'))],
                 ['Production', 'prod.index', 'fire', $p('production.manage', 'production.work')],
                 ['Deliveries', 'deliveries', 'truck', $p('dispatch.drive') || ($p('req.fulfil') && $u->featureOn('dispatch.delivery'))],
@@ -57,6 +61,7 @@ class Menu
             ],
             'People & HR' => [
                 ['Team attendance', 'attendance.team', 'users', $p('attendance.team_view')],
+                ['Face attendance', 'faces.index', 'eye', $p('attendance.team_view') && \App\Support\AttendanceRules::faceOn()],
                 ['Attendance report', 'attendance.report', 'calendar', $p('attendance.team_view', 'attendance.manage')],
                 ['Roster', 'roster', 'grid', $p('shifts.manage')],
                 ['Proxy check-in', 'proxy', 'link', $p('attendance.proxy_grant')],
@@ -70,6 +75,7 @@ class Menu
             ],
             'Accounting' => [
                 ['Overview', 'acc.index', 'bank', $p('acc.view')],
+                ['Wallet withdrawals', 'wallet.withdrawals', 'wallet', $p('acc.manage')],
                 ['Journal', 'acc.journal', 'book', $p('acc.view')],
                 ['Expenses', 'acc.expenses', 'receipt', $p('acc.view')],
                 ['Reports', ['acc.report', 'pnl'], 'chart', $p('acc.view')],
@@ -85,8 +91,9 @@ class Menu
                 ['Money accounts', ['crud.index', 'money_accounts'], 'bank', ($admin && $on('acc.core', 'purchase.core', 'pos.core', 'payroll.run')) || $p('acc.manage')],
                 ['Dining tables', ['crud.index', 'dining_tables'], 'grid', $admin && $on('pos.core')],
                 ['Roles & permissions', 'setup.roles', 'shield', $admin],
-                ['Approval rules', 'setup.rules', 'check', $admin],
+                ['Approval flows', 'setup.rules', 'check', $admin],
                 ['Delegations', 'setup.delegations', 'link', $admin],
+                ['Profit share rules', 'share.rules', 'money', $admin || $p('acc.manage')],
                 ['Company settings', 'setup.settings', 'cog', \App\Support\Features::canCompanySettings($u)],
             ],
             'Super Admin' => [

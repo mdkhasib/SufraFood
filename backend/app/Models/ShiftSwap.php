@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** "Can we switch shifts on Tuesday?" — colleague agrees, branch manager approves, the rosters are exchanged. */
 class ShiftSwap extends Model
 {
     protected $guarded = [];
@@ -12,6 +13,8 @@ class ShiftSwap extends Model
     {
         return [
             'date' => 'date',
+            'target_date' => 'date',
+            'decided_at' => 'datetime',
         ];
     }
 
@@ -23,5 +26,15 @@ class ShiftSwap extends Model
     public function target()
     {
         return $this->belongsTo(User::class, 'target_id');
+    }
+
+    public function manager()
+    {
+        return $this->belongsTo(User::class, 'manager_id');
+    }
+
+    public function decider()
+    {
+        return $this->belongsTo(User::class, 'decided_by');
     }
 }

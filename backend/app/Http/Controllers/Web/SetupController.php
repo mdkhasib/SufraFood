@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Exceptions\BizException;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalRule;
 use App\Models\Delegation;
@@ -70,6 +71,24 @@ class SetupController extends Controller
         'Mobile app' => [
             'app.server_url' => ['Server address the app should use (leave empty = this server’s address)', 'text'],
         ],
+        'Waiter app' => [
+            'pos.waiter_orders' => ['Waiters take orders in the mobile app (their tables) → cashier sends the KOT', 'bool'],
+            'pos.waiter_direct_kot' => ['Waiter orders go straight to the kitchen (no cashier step)', 'bool'],
+        ],
+        'Requests & approvals' => [
+            'requisitions.warehouse_hub' => ['Branch food orders go to the warehouse, which sends them to the central kitchen and delivers to the branch', 'bool'],
+            'requisitions.advance_types' => ['Request types where an advance can be asked (comma separated: REPAIR,PURCHASE,EQUIPMENT)', 'text'],
+        ],
+        'Expiry & labels' => [
+            'expiry.alert_days' => ['Warn this many days before a batch expires', 'number'],
+            'expiry.label_size' => ['Label size', 'select', ['50x30' => '50 × 30 mm (label printer)', '60x40' => '60 × 40 mm', 'A4' => 'A4 sheet (3 × 8 labels)']],
+        ],
+        'Profit share & wallets' => [
+            'profit_share.enabled' => ['Profit share on pushed products is ON (amounts per product and branch below)', 'bool'],
+            'profit_share.role_split' => ['Role share is paid to', 'select', ['EACH' => 'Each person of that role who checked in that day', 'SPLIT' => 'Split equally among them']],
+            'wallet.min_withdraw' => ['Minimum withdrawal ৳', 'number'],
+            'wallet.methods' => ['Withdraw methods (comma separated: BKASH,NAGAD,BANK,CASH)', 'text'],
+        ],
         'Tasks & reminders' => [
             'tasks.assign_list' => ['Who shows in the “Assign task” list', 'select', ['LEADERS' => 'Direct reports + team leads/managers (no front-line crowd)', 'ALL' => 'Everyone below me']],
             'tasks.default_remind_before' => ['Default reminder before due (minutes)', 'number'],
@@ -79,6 +98,11 @@ class SetupController extends Controller
         ],
         'Attendance' => [
             'attendance.grace_minutes' => ['Late grace minutes', 'number'],
+            'attendance.no_show_minutes' => ['Tell the branch manager when someone has not come (minutes after shift start)', 'number'],
+            'attendance.boss_alert' => ['If the branch manager has not come, tell their boss', 'bool'],
+            'attendance.face_enabled' => ['Face attendance is ON (staff photo checked by the manager, then faces scanned on a branch phone)', 'bool'],
+            'attendance.face_kiosk_roles' => ['Roles whose phone scans faces for everyone (comma separated role keys)', 'text'],
+            'attendance.face_min_score' => ['Face match needed (0.50 – 0.95; higher = stricter)', 'number'],
             'attendance.max_accuracy_m' => ['Max GPS inaccuracy allowed (m)', 'number'],
             'attendance.arrival_alert_mode' => ['Arrival alert to team lead', 'select', ['EVERY' => 'Every check-in', 'LATE_ONLY' => 'Only late / proxy / remote']],
             'attendance.proxy_max' => ['Max people per proxy', 'number'],
@@ -153,6 +177,16 @@ class SetupController extends Controller
             if ((string) $old !== (string) $val) {
                 Features::setSetting($k, $val);
                 Audit::log('setting.changed', null, [$k => $old], [$k => $val]);
+            }
+        }
+
+        // per role: how people may check in (GPS on their own phone, face on the branch phone, or both)
+        if ($r->has('att_method')) {
+            $methods = collect((array) $r->input('att_method'))->filter(fn ($v) => in_array($v, ['GPS', 'FACE', 'BOTH']))->all();
+            $old = Features::setting('attendance.methods');
+            if (json_encode($methods) !== $old) {
+                Features::setSetting('attendance.methods', json_encode($methods));
+                Audit::log('setting.changed', null, ['attendance.methods' => $old], ['attendance.methods' => $methods]);
             }
         }
 
@@ -251,28 +285,66 @@ class SetupController extends Controller
     public function rules()
     {
         return view('setup.rules', [
-            'rules' => ApprovalRule::with('location')->orderBy('request_type')->orderBy('min_amount')->get(),
-            'types' => ApprovalService::TYPES, 'roles' => Role::orderBy('name')->pluck('name', 'key'),
-            'users' => User::where('is_super_admin', false)->orderBy('name')->pluck('name', 'id'), 'locations' => Location::pluck('name', 'id'),
+            'rules' => ApprovalRule::with('location', 'category')->orderBy('request_type')->orderBy('min_amount')->get(),
+            'categories' => \App\Models\RequestCategory::orderBy('base_type')->orderBy('name')->get(),
+            'roles' => Role::orderBy('name')->pluck('name', 'key'),
+            'users' => User::where('is_super_admin', false)->where('status', 'ACTIVE')->orderBy('name')->pluck('name', 'id'), 'locations' => Location::orderBy('name')->pluck('name', 'id'),
         ]);
     }
 
+    /** Save a flow: steps (approve / pay advance, with an optional "only from ৳"), and who closes it. */
     public function saveRule(Request $r)
     {
-        $r->validate(['request_type' => 'required', 'min_amount' => 'nullable|numeric', 'max_amount' => 'nullable|numeric']);
+        $r->validate(['request_type' => 'required|in:'.implode(',', ApprovalService::TYPES), 'min_amount' => 'nullable|numeric', 'max_amount' => 'nullable|numeric', 'close_by' => 'nullable|in:requester,fulfiller,location_manager,role,user']);
         $levels = [];
         foreach ($r->input('levels', []) as $lv) {
-            if (! empty($lv['by'])) {
-                $levels[] = ['by' => $lv['by'], 'value' => $lv['by'] === 'role' ? ($lv['role'] ?? null) : ($lv['by'] === 'user' ? ($lv['user'] ?? null) : null)];
+            if (empty($lv['by'])) {
+                continue;
             }
+            $kind = ($lv['kind'] ?? 'APPROVE') === 'ADVANCE' ? 'ADVANCE' : 'APPROVE';
+            $value = $lv['by'] === 'role' ? ($lv['role'] ?? null) : ($lv['by'] === 'user' ? ($lv['user'] ?? null) : null);
+            if (in_array($lv['by'], ['role', 'user']) && ! $value) {
+                throw new BizException('Choose the role / person for step '.(count($levels) + 1).'.');
+            }
+            $levels[] = array_filter(['by' => $lv['by'], 'value' => $value, 'kind' => $kind, 'label' => trim((string) ($lv['label'] ?? '')) ?: null,
+                'min_amount' => $kind === 'APPROVE' && (float) ($lv['min_amount'] ?? 0) > 0 ? (float) $lv['min_amount'] : null], fn ($v) => $v !== null);
         }
-        $data = ['request_type' => $r->request_type, 'location_id' => $r->location_id ?: null, 'min_amount' => $r->min_amount ?: 0, 'max_amount' => $r->max_amount ?: null, 'levels' => $levels, 'sla_minutes' => $r->sla_minutes ?: null];
+        if (collect($levels)->contains('kind', 'ADVANCE') && ! array_key_exists($r->request_type, config('groupops.requisition_types'))) {
+            throw new BizException('An advance step only works for requests (repair, purchase, supplies …).');
+        }
+        $closeBy = $r->input('close_by') ?: null;
+        $closeValue = match ($closeBy) { 'role' => $r->input('close_role'), 'user' => $r->input('close_user'), default => null };
+        if (in_array($closeBy, ['role', 'user']) && ! $closeValue) {
+            throw new BizException('Choose who closes it.');
+        }
+        $cat = $r->input('category_id') ?: null;
+        if ($cat && ! \App\Models\RequestCategory::where('id', $cat)->where('base_type', $r->request_type)->exists()) {
+            $cat = null;
+        }
+        $data = ['name' => $r->input('name') ?: null, 'request_type' => $r->request_type, 'category_id' => $cat, 'location_id' => $r->location_id ?: null,
+            'min_amount' => $r->min_amount ?: 0, 'max_amount' => $r->filled('max_amount') ? $r->max_amount : null, 'levels' => $levels,
+            'sla_minutes' => $r->sla_minutes ?: null, 'close_by' => $closeBy, 'close_value' => $closeValue, 'active' => $r->boolean('active', true)];
         $rule = $r->filled('id') ? tap(ApprovalRule::findOrFail($r->id))->update($data) : ApprovalRule::create($data);
         Audit::log('approval_rule.saved', $rule, null, $data);
 
-        return back()->with('ok', 'Approval rule saved');
+        return back()->with('ok', 'Approval flow saved');
     }
 
+    public function saveCategory(Request $r)
+    {
+        $r->validate(['base_type' => 'required|in:'.implode(',', array_keys(config('groupops.requisition_types'))), 'name' => 'required|max:80']);
+        $c = \App\Models\RequestCategory::create($r->only('base_type', 'name', 'name_bn') + ['allow_advance' => $r->boolean('allow_advance')]);
+        Audit::log('request_category.created', $c);
+
+        return back()->with('ok', 'Category added: '.$c->name);
+    }
+
+    public function toggleCategory(\App\Models\RequestCategory $category)
+    {
+        $category->update(['active' => ! $category->active]);
+
+        return back()->with('ok', 'Updated');
+    }
     public function deleteRule(ApprovalRule $rule)
     {
         Audit::log('approval_rule.deleted', $rule, $rule->toArray());
