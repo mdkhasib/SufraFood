@@ -16,6 +16,8 @@ Route::get('/branding', fn () => ['name' => \App\Support\Brand::name(), 'name_bn
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [Auth::class, 'logout']);
     Route::get('/me', [Auth::class, 'me']);
+    Route::get('/switch-accounts', [Auth::class, 'switchAccounts']);
+    Route::post('/switch-accounts/{user}', [Auth::class, 'switchTo'])->middleware('throttle:30,1');
     Route::post('/me/language', [Auth::class, 'language']);
     Route::get('/home', [Auth::class, 'home']);
     Route::get('/notifications', [Auth::class, 'notifications']);

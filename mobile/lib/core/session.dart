@@ -16,6 +16,11 @@ class Session extends ChangeNotifier {
   String lang = 'en';
   bool ready = false;
 
+  /// the Super Admin's own token while they test another account ("switch account")
+  String? adminToken;
+  bool get switched => adminToken != null;
+  bool _switching = false;
+
   bool get loggedIn => me != null && Api.token != null;
   bool can(String p) => perms.contains(p);
   bool canAny(List<String> ps) => ps.any(perms.contains);
@@ -28,6 +33,7 @@ class Session extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     Api.base = p.getString('server') ?? Api.base;
     Api.token = p.getString('token');
+    adminToken = p.getString('admin_token');
     lang = p.getString('lang') ?? 'en';
     Api.lang = lang;
     var dev = p.getString('device_id');
@@ -37,13 +43,28 @@ class Session extends ChangeNotifier {
       await p.setString('device_id', dev);
     }
     Api.deviceId = dev;
-    Api.onUnauthorized = () => logout(local: true);
+    Api.onUnauthorized = () {
+      if (_switching) return;
+      switched ? switchBack() : logout(local: true);
+    };
     if (Api.token != null) {
       try {
         _setMe(await Api.get('/me'));
       } catch (e) {
         if (e is ApiException && e.status == 401) {
           Api.token = null;
+          if (adminToken != null) {
+            // the test account's token is gone: come back to the Super Admin
+            Api.token = adminToken;
+            adminToken = null;
+            await p.remove('admin_token');
+            await p.setString('token', Api.token!);
+            try {
+              _setMe(await Api.get('/me'));
+            } catch (_) {
+              Api.token = null;
+            }
+          }
         }
       }
     }
@@ -75,18 +96,63 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Super Admin: open the app as another account (to test it); the admin's own token is kept to come back.
+  Future<void> switchTo(int userId) async {
+    final r = await Api.post('/switch-accounts/$userId');
+    final p = await SharedPreferences.getInstance();
+    adminToken ??= Api.token;
+    await p.setString('admin_token', adminToken!);
+    Api.token = r['token'];
+    await p.setString('token', Api.token!);
+    _setMe(r['user']);
+    notifyListeners();
+  }
+
+  /// back to the Super Admin: the test account's token is deleted on the server
+  Future<void> switchBack() async {
+    if (adminToken == null || _switching) return;
+    _switching = true;
+    try {
+      await Api.post('/logout');
+    } catch (_) {
+    } finally {
+      _switching = false;
+    }
+    final p = await SharedPreferences.getInstance();
+    Api.token = adminToken;
+    adminToken = null;
+    await p.remove('admin_token');
+    await p.setString('token', Api.token!);
+    try {
+      _setMe(await Api.get('/me'));
+    } catch (_) {
+      await logout(local: true);
+      return;
+    }
+    notifyListeners();
+  }
+
   Future<void> logout({bool local = false}) async {
     if (!local) {
       try {
         await Api.post('/logout');
       } catch (_) {}
+      if (adminToken != null) {
+        // signing out while testing an account signs the Super Admin out too
+        Api.token = adminToken;
+        try {
+          await Api.post('/logout');
+        } catch (_) {}
+      }
     }
+    adminToken = null;
     Api.token = null;
     me = null;
     perms = {};
     features = {};
     final p = await SharedPreferences.getInstance();
     await p.remove('token');
+    await p.remove('admin_token');
     notifyListeners();
   }
 

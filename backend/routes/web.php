@@ -27,7 +27,14 @@ use Illuminate\Support\Facades\Route;
 Route::get('/login', [AuthController::class, 'form'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1');
 Route::get('/lang/{lang}', [AuthController::class, 'lang'])->name('lang');
-Route::get('/download/app', fn () => file_exists(public_path('downloads/sufra-groupops.apk')) ? response()->download(public_path('downloads/sufra-groupops.apk')) : abort(404, 'APK not built yet'))->name('apk');
+// sent as an Android package: PHP alone guesses "application/zip" from the bytes and phones then save it as .zip
+Route::get('/download/app', fn () => file_exists(public_path('downloads/sufra-groupops.apk'))
+    ? response()->download(public_path('downloads/sufra-groupops.apk'), 'sufra-groupops.apk', [
+        'Content-Type' => 'application/vnd.android.package-archive',
+        'X-Content-Type-Options' => 'nosniff',
+        'Cache-Control' => 'no-cache',
+    ])
+    : abort(404, 'APK not built yet'))->name('apk');
 Route::get('/app', fn () => view('app-guide', ['download' => request()->boolean('download')]))->name('app.guide');
 
 // QR table ordering: customers scan the code on their table (no login)
@@ -40,6 +47,7 @@ Route::get('/b/{token}', [QrMenuController::class, 'branch'])->name('qr.branch')
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/switch-back', [\App\Http\Controllers\Web\SwitchController::class, 'back'])->name('switch.back');
     Route::get('/', [DashboardController::class, 'index'])->name('home');
     Route::get('/notifications', [DashboardController::class, 'notifications'])->name('notifications');
     Route::post('/notifications/read', [DashboardController::class, 'readAll'])->name('notifications.read');
@@ -74,6 +82,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/admins/{user}', [AdminController::class, 'toggleAdmin'])->name('admins.toggle');
         Route::get('/audit', [AdminController::class, 'audit'])->name('audit');
         Route::get('/demo-accounts', [AdminController::class, 'demo'])->name('demo');
+        Route::post('/switch/{user}', [\App\Http\Controllers\Web\SwitchController::class, 'to'])->name('switch');
     });
 
     // Company settings: Super Admin, or Company Admins when the Super Admin allows it (checked in the controller)

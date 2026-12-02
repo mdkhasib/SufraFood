@@ -31,6 +31,19 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // phones only (32- and 64-bit ARM): drops the x86 emulator libraries that ML Kit adds
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
+    }
+
+    // keep native libraries compressed inside the APK: a much smaller download, same app
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            // the app is built for ARM phones only, so x86 libraries from plugins (ML Kit) are dead weight
+            excludes += listOf("lib/x86/**", "lib/x86_64/**")
+        }
     }
 
     buildTypes {

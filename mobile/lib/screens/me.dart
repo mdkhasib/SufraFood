@@ -7,6 +7,7 @@ import '../core/ui.dart';
 import 'face_kiosk.dart';
 import 'shell.dart';
 import 'swaps.dart';
+import 'switch_account.dart';
 import 'wallet.dart';
 
 class MeScreen extends StatelessWidget {
@@ -30,6 +31,19 @@ class MeScreen extends StatelessWidget {
             isThreeLine: true,
           ),
         ),
+        if (s.switched)
+          Card(
+            color: Colors.amber.shade100,
+            margin: const EdgeInsets.symmetric(horizontal: 12),
+            child: ListTile(
+              leading: const Icon(Icons.undo),
+              title: Text(t('Back to Super Admin'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${t('Switched by')} ${me['switched_by']?['name'] ?? 'Super Admin'}'),
+              onTap: () => s.switchBack(),
+            ),
+          ),
+        if (me['is_super_admin'] == true)
+          ListTile(leading: const Icon(Icons.switch_account), title: Text(t('Switch account (testing)')), subtitle: Text(t('Use the app as any demo account, one by one')), trailing: const Icon(Icons.chevron_right), onTap: () => open(const SwitchAccountScreen())),
         for (final tb in extraTabs)
           ListTile(leading: Icon(tb.icon), title: Text(t(tb.label)), trailing: const Icon(Icons.chevron_right), onTap: () => open(tb.page())),
         if (extraTabs.isNotEmpty) const Divider(),

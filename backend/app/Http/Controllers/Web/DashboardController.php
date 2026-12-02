@@ -56,7 +56,10 @@ class DashboardController extends Controller
 
     public function profile(Request $r)
     {
-        return view('profile', ['u' => $r->user()->load('role', 'location', 'manager', 'department')]);
+        $u = $r->user()->load('role', 'location', 'manager', 'department');
+        $switch = $u->is_super_admin ? \App\Services\AccountSwitch::accounts((string) $r->input('q')) : collect();
+
+        return view('profile', compact('u', 'switch'));
     }
 
     public function password(Request $r)

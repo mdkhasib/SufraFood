@@ -11,6 +11,7 @@ import 'purchases.dart';
 import 'requests.dart';
 import 'tasks.dart';
 import 'team.dart';
+import 'switch_account.dart';
 import 'today.dart';
 import 'waiter.dart';
 
@@ -61,7 +62,12 @@ class _ShellState extends State<Shell> {
     if (index >= tabs.length) index = 0;
     final current = tabs[index];
     return Scaffold(
-      body: current.page(),
+      body: Session.I.switched
+          ? Column(children: [
+              const SwitchedBar(),
+              Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: current.page())),
+            ])
+          : current.page(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
         onDestinationSelected: (i) => setState(() => index = i),

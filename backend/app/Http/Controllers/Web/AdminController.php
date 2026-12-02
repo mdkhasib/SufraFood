@@ -130,7 +130,7 @@ class AdminController extends Controller
     /** Sign-in IDs of the demo staff (moved off the public login page). */
     public function demo(Request $r)
     {
-        $key = ['SA-0001' => 'Super Admin', 'E-1001' => 'MD / Owner', 'E-1002' => 'GM / Company Admin', 'E-1020' => 'HR Manager', 'E-1010' => 'Accounts Manager', 'E-1030' => 'Purchase Manager', 'E-1031' => 'Buyer', 'E-1040' => 'Warehouse Mgr', 'E-1050' => 'CK Head Chef', 'E-1060' => 'Driver', 'E-1070' => 'Catering Mgr', 'E-2001' => 'Branch Mgr Gulshan', 'E-2004' => 'Team Lead (proxy)', 'E-2008' => 'Worker', 'E-2011' => 'Cashier (POS)'];
+        $key = ['SA-0001' => 'Super Admin'] + \App\Services\AccountSwitch::KEY;
         $users = \App\Models\User::with('role', 'location')->whereIn('employee_code', array_keys($key))->get();
         $q = trim((string) $r->input('q'));
         $list = \App\Models\User::with('role', 'location')

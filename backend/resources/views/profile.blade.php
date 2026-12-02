@@ -31,4 +31,28 @@
     <div class="text-xs text-slate-500">{{ __('Your photo is taken in the mobile app (Me → Face photo) or by the branch manager, and the manager checks it. After that your face can be scanned for attendance on the branch phone.') }}</div>
   </div>
 </div>
+@if($u->is_super_admin)
+<div class="card p-5 mt-4">
+  <div class="flex flex-wrap items-end gap-3 mb-3">
+    <div>
+      <div class="font-semibold">🔁 {{ __('Switch to another account (testing)') }}</div>
+      <div class="text-xs text-slate-500">{{ __('Open the system exactly as that person sees it, without their password. A bar at the top brings you back. Every switch is in the audit log.') }}</div>
+    </div>
+    <form class="ml-auto flex gap-2"><input name="q" value="{{ request('q') }}" class="inp !w-64" placeholder="{{ __('name, ID, role or branch…') }}"><button class="btn btn-light">{{ __('Search') }}</button></form>
+  </div>
+  <div class="overflow-x-auto max-h-[480px]"><table class="t">
+    <tr><th>ID</th><th>{{ __('Name') }}</th><th>{{ __('Role') }}</th><th>{{ __('Location') }}</th><th></th></tr>
+    @forelse($switch as $a)
+      <tr>
+        <td class="font-mono font-semibold whitespace-nowrap">{{ $a->employee_code }}</td>
+        <td>{{ $a->name }} @if(isset(\App\Services\AccountSwitch::KEY[$a->employee_code]))<span class="ml-1 text-[11px] rounded bg-indigo-50 text-indigo-700 px-1.5 py-0.5">{{ \App\Services\AccountSwitch::KEY[$a->employee_code] }}</span>@endif</td>
+        <td>{{ $a->role?->name }}</td><td>{{ $a->location?->name }}</td>
+        <td class="text-right"><form method="post" action="{{ route('super.switch', $a) }}">@csrf<button class="btn btn-primary btn-sm whitespace-nowrap">{{ __('Switch') }} →</button></form></td>
+      </tr>
+    @empty
+      <tr><td colspan="5" class="text-slate-500">{{ __('No account found.') }}</td></tr>
+    @endforelse
+  </table></div>
+</div>
+@endif
 @endsection

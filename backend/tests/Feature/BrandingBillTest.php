@@ -114,6 +114,11 @@ class BrandingBillTest extends GroupOpsTestCase
                 ->assertSee('https://ops.sufrafood.com')->assertSee(url('/download/app'), false)->assertSee('window.location.href', false);
             $this->get(route('app.guide'))->assertOk()->assertDontSee('window.location.href', false);
 
+            // the file itself comes as an Android package (not application/zip, which phones save as .zip)
+            $res = $this->get('/download/app')->assertOk();
+            $this->assertSame('application/vnd.android.package-archive', $res->headers->get('Content-Type'));
+            $this->assertStringContainsString('sufra-groupops.apk', (string) $res->headers->get('Content-Disposition'));
+
             // the app reads company name + logo before login (also its "Test connection")
             $this->getJson('/api/branding')->assertOk()->assertJsonPath('name', 'Sufra Food Ltd')->assertJsonStructure(['name', 'logo', 'initials']);
         } finally {

@@ -47,7 +47,39 @@ class AuthController extends Controller
 
     public function me(Request $r)
     {
-        return P::me($r->user());
+        return P::me($r->user()) + self::switchInfo($r);
+    }
+
+    /** when this app token was made by the Super Admin's "switch account", say who switched */
+    public static function switchInfo(Request $r): array
+    {
+        $t = $r->user()?->currentAccessToken();
+        $name = $t instanceof \Laravel\Sanctum\PersonalAccessToken ? (string) $t->name : '';
+        if (! str_starts_with($name, \App\Services\AccountSwitch::TOKEN_PREFIX)) {
+            return ['switched_by' => null];
+        }
+        $admin = User::find((int) substr($name, strlen(\App\Services\AccountSwitch::TOKEN_PREFIX)));
+
+        return ['switched_by' => $admin ? ['id' => $admin->id, 'name' => $admin->name, 'employee_code' => $admin->employee_code] : null];
+    }
+
+    /** Super Admin: the accounts they can switch into (key demo accounts first) */
+    public function switchAccounts(Request $r)
+    {
+        abort_unless($r->user()->is_super_admin, 403, 'Super Admin only.');
+
+        return \App\Services\AccountSwitch::accounts((string) $r->input('q'))->map(fn ($u) => \App\Services\AccountSwitch::row($u));
+    }
+
+    /** Super Admin: a token for another account; the app keeps the admin's own token to come back */
+    public function switchTo(Request $r, User $user)
+    {
+        $admin = $r->user();
+        abort_unless(\App\Services\AccountSwitch::allowed($admin, $user), 403, 'Only the Super Admin can switch, and only into another active, non-Super-Admin account.');
+        $token = $user->createToken(\App\Services\AccountSwitch::TOKEN_PREFIX.$admin->id)->plainTextToken;
+        Audit::log('auth.switch', $user, null, ['by' => $admin->employee_code, 'via' => 'app']);
+
+        return ['token' => $token, 'user' => P::me($user) + ['switched_by' => ['id' => $admin->id, 'name' => $admin->name, 'employee_code' => $admin->employee_code]]];
     }
 
     public function language(Request $r)

@@ -13,6 +13,7 @@ const Map<String, String> _bn = {
   'This month': 'এই মাস', 'Present': 'উপস্থিত', 'Late': 'দেরি', 'Absent': 'অনুপস্থিত', 'Leave': 'ছুটি', 'Off': 'ছুটি',
   'Request leave': 'ছুটির আবেদন', 'Correction': 'সংশোধন', 'Fix missed check-in': 'মিস হওয়া চেক-ইন ঠিক করুন',
   'Who is in': 'কে আছে', 'Proxy permissions': 'প্রক্সি অনুমতি', 'Language': 'ভাষা', 'Logout': 'লগআউট', 'Notifications': 'নোটিফিকেশন',
+  'Switch account (testing)': 'অ্যাকাউন্ট বদলান (টেস্ট)', 'Use the app as any demo account, one by one': 'যেকোনো ডেমো অ্যাকাউন্ট হিসেবে অ্যাপ চালান, একে একে', 'Back to Super Admin': 'সুপার অ্যাডমিনে ফিরুন', 'Testing as': 'টেস্ট করছেন:', 'Switched by': 'বদলেছেন', 'No account found.': 'কোনো অ্যাকাউন্ট পাওয়া যায়নি।', 'name, ID, role or branch…': 'নাম, আইডি, পদ বা ব্রাঞ্চ…', 'Open the app exactly as that person sees it, without their password. The orange bar at the top brings you back.': 'পাসওয়ার্ড ছাড়াই ওই ব্যক্তি যেমন দেখেন ঠিক তেমন অ্যাপ খুলুন। উপরের কমলা বার দিয়ে ফিরে আসবেন।',
   'My payslips': 'আমার পে-স্লিপ', 'My KPI': 'আমার কেপিআই', 'Stock': 'স্টক', 'Salary advance': 'বেতন অগ্রিম', 'Save': 'সংরক্ষণ', 'Cancel': 'বাতিল',
   'New request': 'নতুন রিকুইজিশন', 'Mine': 'আমাদের', 'Incoming': 'আসা', 'Send': 'পাঠান', 'Accept': 'গ্রহণ', 'Dispatch': 'পাঠান', 'Receive': 'গ্রহণ নিশ্চিত',
   'Waiting': 'অপেক্ষা', 'Timeline': 'টাইমলাইন', 'Items': 'আইটেম', 'Wallet': 'ওয়ালেট', 'Advance held': 'অগ্রিম', 'Spent': 'খরচ',
