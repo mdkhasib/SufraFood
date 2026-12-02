@@ -24,7 +24,7 @@ class PosController extends Controller
             ->map(fn ($i) => $i->only(['id', 'code', 'name', 'name_bn', 'category', 'sale_price']) + ['img' => $i->imageUrl()]);
         $tables = DiningTable::where('location_id', $shift?->location_id ?? $u->location_id)->get(['id', 'name', 'seats']);
         $methods = PaymentMethod::where('active', true)->get(['id', 'name', 'type']);
-        $open = $shift ? PosOrder::with('lines.item', 'table', 'waiter')->where(fn ($w) => $w->where('cashier_shift_id', $shift->id)->orWhere(fn ($x) => $x->where('location_id', $shift->location_id)->whereIn('source', ['QR', 'WAITER'])))->where('status', 'OPEN')->where(fn ($w) => $w->whereNull('delivery_status')->orWhereIn('delivery_status', ['COOKING', 'READY']))->get() : collect();
+        $open = $shift ? PosOrder::with('lines.item', 'table', 'waiter', 'referrer')->where(fn ($w) => $w->where('cashier_shift_id', $shift->id)->orWhere(fn ($x) => $x->where('location_id', $shift->location_id)->whereIn('source', ['QR', 'WAITER'])))->where('status', 'OPEN')->where(fn ($w) => $w->whereNull('delivery_status')->orWhereIn('delivery_status', ['COOKING', 'READY']))->get() : collect();
         $branches = $u->isGroupWide() ? Location::where('type', 'BRANCH')->get() : collect();
         $cfg = ['vat' => (float) Features::setting('pos.vat_percent', 5), 'sc' => (float) Features::setting('pos.service_charge_percent', 0), 'discount_limit' => $u->is_super_admin ? 100 : (float) ($u->discount_limit ?? 0), 'delivery' => \App\Support\Delivery::on(), 'qr' => \App\Services\QrOrderService::on() && $u->hasPerm('pos.table_calls'),
             'offline' => (bool) (int) Features::setting('pos.offline_enabled', 1), 'sync_minutes' => max(1, (int) Features::setting('pos.sync_minutes', 10)),
@@ -32,7 +32,11 @@ class PosController extends Controller
             'receipt' => $shift ? static::receiptCfg($shift->location) : null];
         $deliveriesOpen = $cfg['delivery'] ? PosOrder::where('location_id', $shift?->location_id ?? $u->location_id)->where(fn ($w) => $w->whereIn('delivery_status', ['COOKING', 'READY'])->whereNull('rider_id')->orWhere(fn ($x) => $x->where('delivery_status', 'DELIVERED')->where('status', 'OPEN')))->count() : 0;
 
-        return view('pos.index', compact('shift', 'menu', 'tables', 'methods', 'open', 'cfg', 'branches', 'deliveriesOpen'));
+        // waiters the cashier can put on a bill (table waiters first)
+        $waiters = $shift ? \App\Services\TableWaiterService::candidates($shift->location_id)->map(fn ($w) => ['id' => $w->id, 'name' => $w->name])->values() : collect();
+        $cfg['referral'] = \App\Services\MemberService::on();
+
+        return view('pos.index', compact('shift', 'menu', 'tables', 'methods', 'open', 'cfg', 'branches', 'deliveriesOpen', 'waiters'));
     }
 
     /** Bill settings for printing offline bills in the browser (same layout as the server bill). */
@@ -85,9 +89,22 @@ class PosController extends Controller
 
     public function store(Request $r)
     {
-        $o = PosService::createOrder($r->user(), $r->only('order_type', 'dining_table_id', 'customer_phone', 'customer_name', 'delivery_address', 'delivery_area', 'delivery_note', 'discount', 'lines'));
+        $o = PosService::createOrder($r->user(), $r->only('order_type', 'dining_table_id', 'customer_phone', 'customer_name', 'delivery_address', 'delivery_area', 'delivery_note', 'discount', 'lines', 'waiter_id', 'referral'));
 
-        return response()->json(['message' => 'Order '.$o->number.' sent to kitchen', 'order' => $o]);
+        return response()->json(['message' => 'Order '.$o->number.' sent to kitchen', 'order' => $o->load('table', 'waiter', 'referrer')]);
+    }
+
+    /** the cashier changes an open bill (a waiter's order before the KOT, more food, type, table, waiter, referral) */
+    public function update(Request $r, PosOrder $order)
+    {
+        $o = PosService::updateOrder($order, $r->user(), $r->only('order_type', 'dining_table_id', 'customer_phone', 'customer_name', 'delivery_address', 'delivery_area', 'delivery_note', 'discount', 'lines', 'waiter_id', 'referral'));
+        $msg = 'Bill '.$o->number.' updated';
+        if ($r->boolean('send_kot') && ! $o->kot_sent) {
+            $o = \App\Services\WaiterOrderService::sendKot($o, $r->user())->load('waiter', 'referrer');
+            $msg .= ' · KOT sent to the kitchen';
+        }
+
+        return response()->json(['message' => $msg, 'order' => $o]);
     }
 
     public function pay(Request $r, PosOrder $order)

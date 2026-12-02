@@ -1,5 +1,8 @@
+import 'dart:ui';
+
 import 'package:material_ui/material_ui.dart';
 
+import 'core/report.dart';
 import 'core/session.dart';
 import 'core/ui.dart';
 import 'screens/login.dart';
@@ -7,6 +10,16 @@ import 'screens/shell.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // errors anywhere in the app are sent to the server (Super Admin → App errors)
+  final prev = FlutterError.onError;
+  FlutterError.onError = (d) {
+    reportError('flutter', d.exception, d.stack);
+    prev?.call(d);
+  };
+  PlatformDispatcher.instance.onError = (e, st) {
+    reportError('platform', e, st);
+    return true;
+  };
   Session.I.boot();
   runApp(const GroupOpsApp());
 }

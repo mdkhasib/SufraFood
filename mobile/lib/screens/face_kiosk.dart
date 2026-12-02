@@ -6,6 +6,7 @@ import '../core/api.dart';
 import '../core/face.dart';
 import '../core/gps.dart';
 import '../core/i18n.dart';
+import '../core/report.dart';
 import '../core/session.dart';
 import '../core/ui.dart';
 
@@ -61,8 +62,9 @@ class _FaceKioskScreenState extends State<FaceKioskScreen> {
       key.currentState?.reload();
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
-    } catch (e) {
-      if (mounted) toast(context, e.toString(), error: true);
+    } catch (e, st) {
+      reportError('face.punch', e, st);
+      if (mounted) toast(context, t(friendly(e)), error: true);
     } finally {
       if (mounted) setState(() => busy = false);
     }

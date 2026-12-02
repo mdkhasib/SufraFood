@@ -51,8 +51,10 @@ class PosService
         $delivery = ($data['order_type'] ?? 'DINE_IN') === 'DELIVERY' && \App\Support\Delivery::on();
         $cust = $delivery ? DeliveryService::customerFields($data) : ['customer_phone' => $data['customer_phone'] ?? null];
 
-        $order = DB::transaction(function () use ($u, $data, $shift, $lines, $delivery, $cust) {
-            $o = PosOrder::create(array_merge($cust, [
+        $extra = static::waiterAndReferral($data, $shift->location_id);
+
+        $order = DB::transaction(function () use ($u, $data, $shift, $lines, $delivery, $cust, $extra) {
+            $o = PosOrder::create(array_merge($cust, $extra, [
                 'number' => Numbering::next('POS', 'pos_orders'), 'location_id' => $shift->location_id, 'cashier_id' => $u->id,
                 'cashier_shift_id' => $shift->id, 'order_type' => $data['order_type'] ?? 'DINE_IN',
                 'dining_table_id' => ($data['order_type'] ?? 'DINE_IN') === 'DINE_IN' ? ($data['dining_table_id'] ?? null) : null,
@@ -73,6 +75,127 @@ class PosService
         }
 
         return $order;
+    }
+
+    /** optional waiter (staff of this branch) and referral member (mobile number / scanned card) of an order */
+    public static function waiterAndReferral(array $data, int $locationId): array
+    {
+        $out = [];
+        if (array_key_exists('waiter_id', $data)) {
+            $wid = (int) ($data['waiter_id'] ?? 0);
+            if ($wid && ! User::where('id', $wid)->where('location_id', $locationId)->where('status', 'ACTIVE')->exists()) {
+                throw new BizException('That waiter does not work at this branch.');
+            }
+            $out['waiter_id'] = $wid ?: null;
+        }
+        if (array_key_exists('referral', $data)) {
+            $raw = trim((string) ($data['referral'] ?? ''));
+            if ($raw === '') {
+                $out += ['referral_user_id' => null, 'referral_phone' => null];
+            } else {
+                $m = MemberService::referrer($raw);
+                if (! $m) {
+                    throw new BizException('No member with the referral number '.$raw.'.');
+                }
+                $out += ['referral_user_id' => $m->id, 'referral_phone' => $m->phone];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Change an open bill at the counter: items (a waiter's order before its KOT, or more food for a running table),
+     * dine-in / takeaway / home delivery, table, waiter, customer, discount and the referral member.
+     * Items already in the kitchen can be reduced only by someone with "POS void"; new items go straight to the kitchen
+     * when the bill's KOT was already sent, otherwise they wait for "Send waiter's KOT".
+     */
+    public static function updateOrder(PosOrder $o, User $u, array $data): PosOrder
+    {
+        if ($o->status !== 'OPEN') {
+            throw new BizException('This bill is already '.strtolower($o->status).'.');
+        }
+        $here = $u->isGroupWide() || (int) $u->location_id === (int) $o->location_id || (int) static::currentShift($u)?->location_id === (int) $o->location_id;
+        if (! $u->hasPerm('pos.sell') || ! $here) {
+            throw new BizException('Only the branch cashier can change this bill.');
+        }
+        $type = in_array($data['order_type'] ?? $o->order_type, ['DINE_IN', 'TAKEAWAY', 'DELIVERY'], true) ? ($data['order_type'] ?? $o->order_type) : $o->order_type;
+        $want = [];
+        foreach ((array) ($data['lines'] ?? []) as $l) {
+            if (! empty($l['item_id'])) {
+                $want[(int) $l['item_id']] = ($want[(int) $l['item_id']] ?? 0) + max(0, round((float) ($l['qty'] ?? 0), 3));
+            }
+        }
+        if (! array_filter($want)) {
+            throw new BizException('A bill needs at least one item. Void it instead.');
+        }
+
+        return DB::transaction(function () use ($o, $u, $data, $type, $want) {
+            $o = PosOrder::lockForUpdate()->find($o->id);
+            $lines = $o->lines()->get();
+            $removed = [];
+            foreach (array_unique(array_merge(array_keys($want), $lines->pluck('item_id')->all())) as $itemId) {
+                $mine = $lines->where('item_id', $itemId);
+                $sent = $mine->where('kot_status', '!=', 'HOLD');
+                $sentQty = round((float) $sent->sum('qty'), 3);
+                $target = round((float) ($want[$itemId] ?? 0), 3);
+                if ($target + 0.0005 < $sentQty) {
+                    if (! $u->hasPerm('pos.void')) {
+                        throw new BizException(($mine->first()?->item?->name ?? 'An item').' is already in the kitchen: only a manager can take it off the bill.');
+                    }
+                    $cut = $sentQty - $target;
+                    foreach ($sent->sortByDesc('id') as $l) {
+                        if ($cut <= 0.0005) {
+                            break;
+                        }
+                        $take = min($cut, (float) $l->qty);
+                        $left = round((float) $l->qty - $take, 3);
+                        $left > 0.0005 ? $l->update(['qty' => $left, 'total' => round($left * $l->price, 2)]) : $l->delete();
+                        $cut -= $take;
+                    }
+                    $removed[] = ($mine->first()?->item?->name ?? '#'.$itemId).' −'.rtrim(rtrim(number_format($sentQty - $target, 2), '0'), '.');
+                    $sentQty = $target;
+                }
+                // the not-yet-sent part is rebuilt from what the cashier wants now
+                $mine->where('kot_status', 'HOLD')->each->delete();
+                $extra = round($target - $sentQty, 3);
+                if ($extra > 0.0005) {
+                    $item = Item::where('type', 'MENU')->find($itemId) ?? throw new BizException('An item is no longer on the menu — refresh.');
+                    $note = $mine->where('kot_status', 'HOLD')->first()?->note;
+                    $o->lines()->create(['item_id' => $item->id, 'qty' => $extra, 'price' => $item->sale_price, 'total' => round($extra * $item->sale_price, 2), 'note' => $note,
+                        'kot_status' => $o->kot_sent ? 'NEW' : 'HOLD']);
+                }
+            }
+
+            // dine-in / takeaway / home delivery
+            $head = ['order_type' => $type, 'dining_table_id' => $type === 'DINE_IN' ? (($data['dining_table_id'] ?? $o->dining_table_id) ?: null) : null];
+            if (array_key_exists('customer_phone', $data)) {
+                $head['customer_phone'] = trim((string) $data['customer_phone']) ?: null;
+            }
+            $wasDelivery = (bool) $o->delivery_status;
+            if ($type === 'DELIVERY' && \App\Support\Delivery::on()) {
+                $head += DeliveryService::customerFields(array_merge($o->only('customer_phone', 'customer_name', 'delivery_address', 'delivery_area', 'delivery_note'), array_filter($data, fn ($v) => $v !== null)));
+                if (! $wasDelivery) {
+                    $head += ['payment_mode' => 'COD', 'delivery_status' => $o->lines()->whereIn('kot_status', ['NEW', 'HOLD'])->exists() ? 'COOKING' : 'READY'];
+                }
+            } elseif ($wasDelivery) {
+                if ($o->rider_id) {
+                    throw new BizException('A rider already has this delivery: take it back on the delivery board first.');
+                }
+                $head += ['delivery_status' => null, 'payment_mode' => null];
+            }
+            $o->update($head + static::waiterAndReferral($data, $o->location_id));
+            $sub = (float) $o->lines()->sum('total');
+            static::price($o, $u, $sub, (float) ($data['discount'] ?? $o->discount));
+            if ($type === 'DELIVERY' && ! $wasDelivery && \App\Support\Delivery::on()) {
+                DeliveryService::afterPlaced($o->fresh(), $u);
+            }
+            if ($removed) {
+                Audit::log('pos.reduce', $o, null, ['removed' => $removed]);
+            }
+
+            return $o->fresh(['lines.item', 'table', 'waiter', 'referrer']);
+        });
     }
 
     public static function price(PosOrder $o, User $u, float $sub, float $discount): void
@@ -160,6 +283,7 @@ class PosService
         });
 
         WalletService::shareOrder($o->fresh()); // profit share on pushed products → staff wallets
+        MemberService::payCommission($o->fresh()); // referral commission → the member's wallet
 
         return $o->fresh('lines.item', 'payments.paymentMethod');
     }

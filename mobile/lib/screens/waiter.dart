@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/session.dart';
 import '../core/ui.dart';
+import 'scan.dart';
 
 /// Waiter: my tables (set by the branch manager) with the open bill and what the kitchen is doing.
 class WaiterScreen extends StatelessWidget {
@@ -85,6 +86,18 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
   final cart = <int, double>{};
   final note = TextEditingController();
   bool loading = true, busy = false;
+  Map? ref; // the member whose referral card was scanned (commission)
+
+  Future<void> scanRef() async {
+    final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => QrScanScreen(title: t('Referral card'), hint: t('Scan the QR on the guest’s member card'))));
+    if (code == null || !mounted) return;
+    try {
+      final m = await Api.get('/waiter/referral', {'code': code});
+      if (mounted) setState(() => ref = Map.from(m));
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    }
+  }
 
   @override
   void initState() {
@@ -106,7 +119,7 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
     if (cart.isEmpty) return;
     setState(() => busy = true);
     final r = await run(context, () => Api.post('/waiter/orders', {
-          'table_id': widget.table['id'], 'note': note.text,
+          'table_id': widget.table['id'], 'note': note.text, if (ref != null) 'referral': ref!['phone'],
           'lines': [for (final e in cart.entries) {'item_id': e.key, 'qty': e.value}],
         }));
     if (!mounted) return;
@@ -154,6 +167,16 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                   child: Column(children: [
+                    if (Session.I.me?['referral_on'] == true)
+                      Row(children: [
+                        Expanded(
+                          child: ref == null
+                              ? Text(t('Guest has a member card?'), style: const TextStyle(color: Colors.black54))
+                              : Text('🎁 ${ref!['name']} · ${ref!['type']}', style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
+                        ),
+                        if (ref != null) IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => ref = null)),
+                        TextButton.icon(onPressed: scanRef, icon: const Icon(Icons.qr_code_scanner), label: Text(ref == null ? t('Scan card') : t('Change'))),
+                      ]),
                     TextField(controller: note, decoration: InputDecoration(hintText: t('Note for the kitchen (less spicy, no onion…)'), isDense: true)),
                     const SizedBox(height: 8),
                     SizedBox(

@@ -32,6 +32,32 @@ return [
 
     'connections' => [
 
+        // Demo mode (Super Admin): a separate database with demo data. A SQLite file in storage/ by default, so the
+        // server needs nothing extra; set DEMO_DB_CONNECTION=mysql + DEMO_DB_* to use a second MySQL database instead.
+        'demo' => env('DEMO_DB_CONNECTION', 'sqlite') === 'mysql' ? [
+            'driver' => 'mysql',
+            'host' => env('DEMO_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('DEMO_DB_PORT', env('DB_PORT', '3306')),
+            'database' => env('DEMO_DB_DATABASE', 'groupops_demo'),
+            'username' => env('DEMO_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('DEMO_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'unix_socket' => env('DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+        ] : [
+            'driver' => 'sqlite',
+            'database' => env('DEMO_DB_DATABASE', storage_path('app/demo/demo.sqlite')),
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+            'busy_timeout' => 5000,
+            'journal_mode' => 'wal',
+            'synchronous' => 'normal', // safe with WAL and much faster for the demo data build
+        ],
+
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),

@@ -420,7 +420,7 @@ class AttendanceService
 
     public static function teamBoard(User $manager, $date = null): array
     {
-        $ids = $manager->isGroupWide() ? User::where('status', 'ACTIVE')->pluck('id')->all() : array_unique(array_merge($manager->subordinateIds(), $manager->scopedUserIds()));
+        $ids = $manager->isGroupWide() ? User::where('status', 'ACTIVE')->where('account_type', 'STAFF')->pluck('id')->all() : array_unique(array_merge($manager->subordinateIds(), $manager->scopedUserIds()));
         $users = User::with('role', 'location')->whereIn('id', $ids)->where('id', '!=', $manager->id)->orderBy('location_id')->orderBy('name')->get();
         $date = $date ?? today();
         $rows = [];

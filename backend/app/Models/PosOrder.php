@@ -13,7 +13,7 @@ class PosOrder extends Model
         return [
             'paid_at' => 'datetime',
             'kot_sent' => 'boolean',
-            'shares_paid' => 'boolean',
+            'shares_paid' => 'boolean', 'commission_paid' => 'boolean',
             'rider_assigned_at' => 'datetime',
             'ready_at' => 'datetime',
             'picked_up_at' => 'datetime',
@@ -84,5 +84,11 @@ class PosOrder extends Model
     public function table()
     {
         return $this->belongsTo(DiningTable::class, 'dining_table_id');
+    }
+
+    /** the member (owner, partner, vendor, premium) who referred this bill */
+    public function referrer()
+    {
+        return $this->belongsTo(User::class, 'referral_user_id');
     }
 }

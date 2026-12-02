@@ -5,6 +5,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'i18n.dart';
+import 'report.dart';
 
 /// What the face camera returns: the face measurements (sent to the server) and the photo file.
 class FaceCapture {
@@ -68,9 +69,10 @@ class FaceCameraScreen extends StatefulWidget {
   State<FaceCameraScreen> createState() => _FaceCameraScreenState();
 }
 
-class _FaceCameraScreenState extends State<FaceCameraScreen> {
+class _FaceCameraScreenState extends State<FaceCameraScreen> with WidgetsBindingObserver {
   CameraController? cam;
-  final detector = FaceDetector(options: FaceDetectorOptions(enableContours: true, enableClassification: true, performanceMode: FaceDetectorMode.accurate));
+  FaceDetector? _detector;
+  FaceDetector get detector => _detector ??= FaceDetector(options: FaceDetectorOptions(enableContours: true, enableClassification: true, performanceMode: FaceDetectorMode.accurate));
   String hint = '';
   String? error;
   bool busy = false;
@@ -79,6 +81,7 @@ class _FaceCameraScreenState extends State<FaceCameraScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     hint = t('Look straight at the camera, good light, one face only');
     _open();
   }
@@ -86,30 +89,69 @@ class _FaceCameraScreenState extends State<FaceCameraScreen> {
   Future<void> _open() async {
     try {
       final cams = await availableCameras();
+      if (cams.isEmpty) throw CameraException('NoCamera', 'This phone reports no camera');
       final front = cams.firstWhere((c) => c.lensDirection == CameraLensDirection.front, orElse: () => cams.first);
-      final c = CameraController(front, ResolutionPreset.high, enableAudio: false);
+      // medium (≈720p) is plenty for the face measurements and is light on low-end phones; JPEG = what ML Kit reads best
+      final c = CameraController(front, ResolutionPreset.medium, enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
       await c.initialize();
-      if (!mounted) return;
-      setState(() => cam = c);
-    } catch (e) {
-      setState(() => error = '${t('Camera not available')}: $e');
+      if (!mounted) {
+        await c.dispose();
+        return;
+      }
+      setState(() {
+        cam = c;
+        error = null;
+      });
+    } catch (e, st) {
+      reportError('face.open', e, st);
+      if (mounted) setState(() => error = '${t('Camera not available')}\n${t(friendly(e))}');
+    }
+  }
+
+  /// the phone locks / another app takes the camera: let it go and take it back when we return
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final c = cam;
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      if (c != null) {
+        setState(() => cam = null);
+        c.dispose();
+      }
+    } else if (state == AppLifecycleState.resumed && cam == null && error == null) {
+      _open();
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     cam?.dispose();
-    detector.close();
+    _detector?.close();
     super.dispose();
   }
 
   Future<void> _shoot() async {
     final c = cam;
-    if (c == null || busy) return;
+    if (c == null || busy || !c.value.isInitialized || c.value.isTakingPicture) return;
     setState(() => busy = true);
     try {
-      final file = await c.takePicture();
-      final faces = await detector.processImage(InputImage.fromFilePath(file.path));
+      final XFile file;
+      try {
+        file = await c.takePicture();
+      } on CameraException catch (e, st) {
+        reportError('face.takePicture', e, st);
+        return _say(t('The camera could not take the photo. Hold still and try again.'));
+      }
+      final List<Face> faces;
+      try {
+        faces = await detector.processImage(InputImage.fromFilePath(file.path));
+      } catch (e, st) {
+        reportError('face.detect', e, st);
+        // a new detector next time (some phones need the face model to load again)
+        _detector?.close();
+        _detector = null;
+        return _say(t('Could not read the face. Try again with good light.'));
+      }
       if (faces.isEmpty) return _say(t('No face found — come closer, good light'));
       if (faces.length > 1) return _say(t('Only one face in the picture please'));
       final f = faces.first;
@@ -136,8 +178,9 @@ class _FaceCameraScreenState extends State<FaceCameraScreen> {
         return _say(t('That was a different face — start again'));
       }
       if (mounted) Navigator.pop(context, first);
-    } catch (e) {
-      _say('$e');
+    } catch (e, st) {
+      reportError('face.shoot', e, st);
+      _say(t(friendly(e)));
     } finally {
       if (mounted) setState(() => busy = false);
     }

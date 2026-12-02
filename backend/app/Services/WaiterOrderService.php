@@ -34,7 +34,7 @@ class WaiterOrderService
     }
 
     /** lines: [[item_id, qty, note?]] — added to the table's open bill, or a new one. */
-    public static function place(User $u, DiningTable $t, array $lines, ?string $note = null, ?int $guests = null): PosOrder
+    public static function place(User $u, DiningTable $t, array $lines, ?string $note = null, ?int $guests = null, ?string $referral = null): PosOrder
     {
         if (! static::on()) {
             throw new BizException('Waiter orders are switched off in Company settings.');
@@ -47,9 +47,11 @@ class WaiterOrderService
             throw new BizException('Add items to the order.');
         }
         $direct = (bool) (int) Features::setting('pos.waiter_direct_kot', 0);
+        // a member's card scanned by the waiter: the bill pays them commission
+        $ref = trim((string) $referral) !== '' ? PosService::waiterAndReferral(['referral' => $referral], $t->location_id) : [];
         $note = trim(mb_substr((string) $note, 0, 200));
 
-        $o = DB::transaction(function () use ($u, $t, $lines, $note, $direct) {
+        $o = DB::transaction(function () use ($u, $t, $lines, $note, $direct, $ref) {
             $o = PosOrder::where('dining_table_id', $t->id)->where('status', 'OPEN')->where('order_type', 'DINE_IN')
                 ->where('created_at', '>=', now()->subHours(8))->lockForUpdate()->latest('id')->first();
             if (! $o) {
@@ -60,6 +62,9 @@ class WaiterOrderService
                 ]);
             } elseif (! $o->waiter_id) {
                 $o->update(['waiter_id' => $u->id]);
+            }
+            if ($ref) {
+                $o->update($ref);
             }
             $add = 0;
             foreach ($lines as $i => $l) {

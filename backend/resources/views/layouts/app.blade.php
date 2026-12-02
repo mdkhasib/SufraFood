@@ -85,6 +85,9 @@ tailwind.config = { theme: { extend: {
       </div>
     </header>
     <main class="p-4 md:p-6 max-w-[1400px]">
+      @if(\App\Support\DemoDb::active())
+        <div class="mb-3 rounded-lg bg-fuchsia-100 border border-fuchsia-300 text-fuchsia-900 px-4 py-1.5 text-sm font-semibold">🧪 {{ __('DEMO DATABASE — test data only, the real data is not touched') }}</div>
+      @endif
       @if(session('switched_from'))
         <div class="mb-4 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 px-4 py-2 text-sm flex flex-wrap items-center gap-3">
           <span>🔁 {{ __('Test mode: you are using') }} <b>{{ $me->name }}</b> ({{ $me->employee_code }} · {{ $me->role?->name }} · {{ $me->location?->name }})</span>
@@ -106,7 +109,30 @@ tailwind.config = { theme: { extend: {
     </footer>
   </div>
 </div>
+<!-- full-screen mode (POS, kitchen display): hides the menu and the top bar; Esc or the button brings them back -->
+<button type="button" id="fs-exit" onclick="fsToggle(false)" class="hidden fixed top-2 right-2 z-50 rounded-full bg-slate-900/85 text-white text-sm font-semibold px-4 py-2 shadow-lg hover:bg-slate-900">✕ {{ __('Exit full screen') }}</button>
+<style>
+  body.fs #side-menu, body.fs header, body.fs footer, body.fs .fs-hide { display: none !important; }
+  body.fs .md\:ml-64 { margin-left: 0 !important; }
+  body.fs main { max-width: none !important; padding: 10px !important; }
+  body.fs #fs-exit { display: block; }
+</style>
 <script>
+function fsOn(){ return document.body.classList.contains('fs') }
+function fsToggle(on){
+  if (on === undefined) on = !fsOn();
+  document.body.classList.toggle('fs', on);
+  try { sessionStorage.setItem('fs:'+location.pathname, on ? '1' : '') } catch (e) {}
+  try {
+    if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});
+    if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+  } catch (e) {}
+  window.dispatchEvent(new CustomEvent('fs-change', {detail: on}));
+}
+// the browser left full screen (Esc / F11): show the menus again
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && fsOn()) fsToggle(false) });
+// stay in full-screen layout after a page reload (the browser itself asks for a click before real full screen)
+try { if (sessionStorage.getItem('fs:'+location.pathname)) document.body.classList.add('fs') } catch (e) {}
 // keep the side menu where it was: every menu click loads a new page, which would otherwise jump it back to the top
 (function () {
   var m = document.getElementById('side-menu'); if (!m) return;

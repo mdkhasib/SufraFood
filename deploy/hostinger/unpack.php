@@ -90,6 +90,15 @@ try {
             if (Illuminate\Support\Facades\Schema::hasTable('migrations')) {
                 $kernel->call('migrate', ['--force' => true]);
                 $out['database'] = trim($kernel->output()) ?: 'up to date';
+                // the Super Admin's demo database (if it was built) gets the same new tables
+                if (class_exists(App\Support\DemoDb::class) && App\Support\DemoDb::ready()) {
+                    try {
+                        $kernel->call('migrate', ['--force' => true, '--database' => App\Support\DemoDb::CONN]);
+                        $out['demo_database'] = trim($kernel->output()) ?: 'up to date';
+                    } catch (Throwable $e) {
+                        $out['demo_database'] = 'not updated: '.$e->getMessage().' (Super Admin → Demo & production → Reset demo data)';
+                    }
+                }
             } else {
                 $out['database'] = 'empty: import backend/database/sufra-groupops-database.sql in phpMyAdmin, then deploy again';
             }

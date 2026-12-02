@@ -7,6 +7,7 @@ import 'dashboard.dart';
 import 'deliveries.dart';
 import 'face_kiosk.dart';
 import 'me.dart';
+import 'member.dart';
 import 'purchases.dart';
 import 'requests.dart';
 import 'tasks.dart';
@@ -14,6 +15,7 @@ import 'team.dart';
 import 'switch_account.dart';
 import 'today.dart';
 import 'waiter.dart';
+import 'wallet.dart';
 
 class NavTab {
   final String label;
@@ -24,6 +26,14 @@ class NavTab {
 
 /// Bottom navigation built only from what this person may use.
 List<NavTab> tabsFor(Session s) {
+  // owners, partners, vendors, premium members: their card + commission, wallet, me
+  if (s.me?['account_type'] == 'MEMBER') {
+    return [
+      NavTab('My card', Icons.qr_code_2, () => const MemberScreen()),
+      NavTab('Wallet', Icons.account_balance_wallet_outlined, () => const WalletScreen()),
+      NavTab('Me', Icons.person_outline, () => const MeScreen()),
+    ];
+  }
   // ordered by importance; workers end up with Today · Tasks · Attendance · Me
   final tabs = <NavTab>[NavTab('Today', Icons.today, () => const TodayScreen())];
   // waiters take orders at their tables; the branch phone (cashier / manager) scans faces for attendance
@@ -62,9 +72,16 @@ class _ShellState extends State<Shell> {
     if (index >= tabs.length) index = 0;
     final current = tabs[index];
     return Scaffold(
-      body: Session.I.switched
+      body: Session.I.switched || Session.I.me?['demo'] == true
           ? Column(children: [
               const SwitchedBar(),
+              if (Session.I.me?['demo'] == true)
+                Container(
+                  width: double.infinity,
+                  color: Colors.purple.shade100,
+                  padding: EdgeInsets.fromLTRB(12, Session.I.switched ? 4 : MediaQuery.of(context).padding.top + 4, 12, 4),
+                  child: Text('🧪 ${t('DEMO DATABASE — test data only')}', style: TextStyle(color: Colors.purple.shade900, fontWeight: FontWeight.w800, fontSize: 12)),
+                ),
               Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: current.page())),
             ])
           : current.page(),

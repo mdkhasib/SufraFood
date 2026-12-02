@@ -17,6 +17,7 @@
     <div class="ml-auto flex items-center gap-2 text-sm">
       <span class="badge bg-slate-100 text-slate-700" x-text="orders.length+' {{ __('orders') }} · '+items()+' {{ __('items') }}'"></span>
       <label class="flex items-center gap-1"><input type="checkbox" x-model="sound"> 🔔 {{ __('Sound') }}</label>
+      <button type="button" class="btn btn-dark btn-sm" onclick="fsToggle()">⛶ {{ __('Full screen') }}</button>
       <span x-show="err" x-cloak class="text-red-600" x-text="err"></span>
     </div>
   </div>

@@ -22,6 +22,8 @@ class _LoginScreenState extends State<LoginScreen> {
   String? testResult;
   bool testOk = false;
   Map<String, dynamic>? brandInfo;
+  bool demo = false; // sign in to the demo database (only offered while the Super Admin has demo mode on)
+  bool get demoOn => brandInfo?['demo_mode'] == true;
 
   @override
   void initState() {
@@ -54,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  static const demo = {
+  static const demoAccounts = {
     'E-2008': 'Worker', 'E-2004': 'Team lead', 'E-2001': 'Branch mgr', 'E-1050': 'CK chef', 'E-1040': 'Warehouse',
     'E-1030': 'Purchase mgr', 'E-1031': 'Buyer', 'E-1060': 'Driver', 'E-1020': 'HR', 'E-1001': 'MD', 'E-1002': 'GM', 'SA-0001': 'Super admin',
   };
@@ -62,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> submit() async {
     setState(() => busy = true);
     try {
-      await Session.I.login(server.text, login.text, pass.text);
+      await Session.I.login(server.text, login.text, pass.text, demo: demoOn && demo);
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } finally {
@@ -120,6 +122,16 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 12),
           TextField(controller: pass, obscureText: true, decoration: InputDecoration(labelText: t('Password'), border: const OutlineInputBorder(), prefixIcon: const Icon(Icons.lock_outline)), onSubmitted: (_) => submit()),
+          if (demoOn) ...[
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: demo,
+              onChanged: (v) => setState(() => demo = v),
+              title: Text('🧪 ${t('Demo')}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(t('Sign in to the demo database (test data)')),
+            ),
+          ],
           const SizedBox(height: 16),
           SizedBox(
             height: 50,
@@ -154,20 +166,24 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 4),
             Text(t('Ask your manager for the address, or open the web login page → “How to set up the app”.'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
           ],
-          const SizedBox(height: 16),
-          const Text('Demo accounts (password 123456). Mobile login works too, e.g. branch manager 01700000031.', style: TextStyle(color: Colors.grey, fontSize: 12)),
-          const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final e in demo.entries)
-              ActionChip(
-                label: Text('${e.key} · ${e.value}', style: const TextStyle(fontSize: 12)),
-                onPressed: () => setState(() {
-                  phoneMode = false;
-                  login.text = e.key;
-                  pass.text = '123456';
-                }),
-              ),
-          ]),
+          // demo accounts only while the Super Admin has demo mode on (they sign in to the demo database)
+          if (demoOn) ...[
+            const SizedBox(height: 16),
+            Text(t('Demo accounts (password 123456)'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final e in demoAccounts.entries)
+                ActionChip(
+                  label: Text('${e.key} · ${e.value}', style: const TextStyle(fontSize: 12)),
+                  onPressed: () => setState(() {
+                    phoneMode = false;
+                    demo = true;
+                    login.text = e.key;
+                    pass.text = '123456';
+                  }),
+                ),
+            ]),
+          ],
         ]),
       ),
     );

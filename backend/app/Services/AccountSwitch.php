@@ -22,9 +22,10 @@ class AccountSwitch
         'E-2008' => 'Worker', 'E-2011' => 'Cashier (POS)',
     ];
 
-    public static function allowed(?User $admin, User $target): bool
+    /** $demo: the target is in the demo database (ids there do not match production ids) */
+    public static function allowed(?User $admin, User $target, bool $demo = false): bool
     {
-        return $admin && $admin->is_super_admin && $admin->id !== $target->id && ! $target->is_super_admin && $target->status === 'ACTIVE';
+        return $admin && $admin->is_super_admin && ($demo || $admin->id !== $target->id) && ! $target->is_super_admin && $target->status === 'ACTIVE';
     }
 
     /** key accounts first, then everybody else (search by name, ID, mobile, role or branch) */

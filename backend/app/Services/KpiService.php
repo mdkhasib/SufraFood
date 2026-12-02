@@ -78,7 +78,7 @@ class KpiService
 
     public static function team(User $manager, string $month, ?int $locationId = null): array
     {
-        $ids = $manager->isGroupWide() ? User::where('status', 'ACTIVE')->pluck('id')->all() : array_unique(array_merge($manager->subordinateIds(), $manager->scopedUserIds()));
+        $ids = $manager->isGroupWide() ? User::where('status', 'ACTIVE')->where('account_type', 'STAFF')->pluck('id')->all() : array_unique(array_merge($manager->subordinateIds(), $manager->scopedUserIds()));
         $rows = [];
         foreach (User::with('role', 'location')->whereIn('id', $ids)->when($locationId, fn ($q) => $q->where('location_id', $locationId))->where('is_super_admin', false)->orderBy('location_id')->orderBy('name')->get() as $u) {
             $rows[] = ['user' => $u, 'kpi' => static::score($u, $month)];

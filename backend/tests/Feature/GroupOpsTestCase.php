@@ -19,6 +19,7 @@ abstract class GroupOpsTestCase extends TestCase
         parent::setUp();
         Features::flush();
         \App\Services\LedgerService::flush();
+        \App\Support\DemoDb::reset();
     }
 
     protected function u(string $code): User

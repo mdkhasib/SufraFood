@@ -16,6 +16,9 @@ class DashboardController extends Controller
     public function index(Request $r)
     {
         $u = $r->user();
+        if ($u->isMember()) {
+            return redirect()->route('members.mine'); // owners / partners / vendors / premium members: wallet + referral sales only
+        }
         $home = DashboardService::home($u);
         $mgmt = ($u->hasPerm('reports.management') || $u->isGroupWide()) ? DashboardService::management($u) : null;
         $inbox = ApprovalService::inbox($u)->take(6);
@@ -57,9 +60,15 @@ class DashboardController extends Controller
     public function profile(Request $r)
     {
         $u = $r->user()->load('role', 'location', 'manager', 'department');
-        $switch = $u->is_super_admin ? \App\Services\AccountSwitch::accounts((string) $r->input('q')) : collect();
+        $switchDb = $u->is_super_admin && $r->input('db') === 'demo' && \App\Support\DemoDb::ready() ? 'demo' : 'prod';
+        $switch = collect();
+        if ($u->is_super_admin && ! \App\Support\DemoDb::active()) {
+            \App\Support\DemoDb::use($switchDb === 'demo');
+            $switch = \App\Services\AccountSwitch::accounts((string) $r->input('q'))->each(fn ($a) => $a->setRelation('role', $a->role)->setRelation('location', $a->location));
+            \App\Support\DemoDb::use(false);
+        }
 
-        return view('profile', compact('u', 'switch'));
+        return view('profile', compact('u', 'switch', 'switchDb'));
     }
 
     public function password(Request $r)

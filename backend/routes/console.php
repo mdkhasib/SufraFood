@@ -15,7 +15,9 @@ use Illuminate\Support\Facades\Schedule;
 | One heartbeat that runs every minute: recurring tasks, overdue escalation,
 | no-show alerts, auto check-out, fixed orders, approval SLA escalation.
 */
-Artisan::command('ops:tick', function () {
+/** the checks of one database (production, and the demo database while demo mode is on) */
+$opsTick = function (): array
+{
     Features::flush();
     $out = [
         'recurring_tasks' => TaskService::generateRecurring(),
@@ -36,6 +38,27 @@ Artisan::command('ops:tick', function () {
         $sla++;
     }
     $out['approval_escalations'] = $sla;
+    // fixed assets: last month's depreciation on the 1st (once)
+    $last = now()->subMonth()->format('Y-m');
+    if (now()->day === 1 && (int) Features::setting('assets.auto_depreciate', 1) && Features::setting('assets.auto_done') !== $last && \App\Models\Asset::exists()) {
+        $out['depreciation'] = \App\Services\AssetService::runUpTo($last)['amount'];
+        Features::setSetting('assets.auto_done', $last);
+    }
+
+    return $out;
+};
+
+Artisan::command('ops:tick', function () use ($opsTick) {
+    \App\Support\DemoDb::use(false);
+    $out = $opsTick();
+    if (\App\Support\DemoDb::modeOn()) {
+        \App\Support\DemoDb::use(true);
+        try {
+            $out['demo'] = $opsTick();
+        } finally {
+            \App\Support\DemoDb::use(false);
+        }
+    }
     $this->line(json_encode($out));
 })->purpose('Run GroupOps scheduled checks');
 

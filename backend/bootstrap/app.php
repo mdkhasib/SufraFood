@@ -19,8 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'super' => \App\Http\Middleware\RequireSuperAdmin::class,
             'admin' => \App\Http\Middleware\RequireCompanyAdmin::class,
         ]);
-        $middleware->web(append: [\App\Http\Middleware\SetLocale::class]);
+        // demo mode: choose the production or the demo database before the user is looked up (and before route bindings)
+        $middleware->web(append: [\App\Http\Middleware\UseDemoDb::class, \App\Http\Middleware\SetLocale::class]);
+        $middleware->api(prepend: [\App\Http\Middleware\UseDemoDb::class]);
         $middleware->api(append: [\App\Http\Middleware\SetLocale::class]);
+        $middleware->prependToPriorityList(before: \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, prepend: \App\Http\Middleware\UseDemoDb::class);
         $middleware->redirectGuestsTo('/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

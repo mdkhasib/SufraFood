@@ -127,6 +127,11 @@ class AdminController extends Controller
         return view('super.audit', compact('logs'));
     }
 
+    public function appErrors()
+    {
+        return view('super.app-errors', ['errors_' => \App\Models\AppError::with('user')->latest('id')->paginate(50)]);
+    }
+
     /** Sign-in IDs of the demo staff (moved off the public login page). */
     public function demo(Request $r)
     {

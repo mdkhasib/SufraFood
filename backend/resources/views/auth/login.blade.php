@@ -31,6 +31,9 @@
     </div>
     <div><label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
       <input type="password" name="password" class="w-full border rounded-lg px-3 py-2" required></div>
+    @if(\App\Support\DemoDb::modeOn())
+      <label class="flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm"><input type="checkbox" name="demo" value="1" @checked(old('demo'))> 🧪 <span><b>Demo</b> — sign in to the demo database (test data)</span></label>
+    @endif
     <button class="w-full rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-semibold py-2.5">Sign in</button>
   </form>
   <footer class="mt-5 text-center text-xs text-slate-500 space-y-2">

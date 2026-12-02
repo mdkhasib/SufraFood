@@ -69,6 +69,17 @@ class User extends Authenticatable
     }
 
     /** Find a user by employee ID (E-2008, e2008, E 2008) or mobile number (any common format). */
+    /** "" from a form means "not a member" */
+    public function setMemberTypeAttribute($v): void
+    {
+        $this->attributes['member_type'] = $v === null || trim((string) $v) === '' ? null : strtoupper(trim((string) $v));
+    }
+
+    public function isMember(): bool
+    {
+        return $this->account_type === 'MEMBER';
+    }
+
     public static function findForLogin(string $login): ?self
     {
         $login = trim($login);
@@ -177,7 +188,7 @@ class User extends Authenticatable
     public function assignableIds(): array
     {
         $ids = $this->isGroupWide()
-            ? User::where('is_super_admin', false)->pluck('id')->all()
+            ? User::where('is_super_admin', false)->where('account_type', 'STAFF')->pluck('id')->all()
             : array_merge($this->subordinateIds(), $this->scopedUserIds());
 
         // never upward: nobody assigns work to their own manager chain

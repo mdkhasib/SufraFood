@@ -64,6 +64,14 @@
           <div class="mt-4 text-sm rounded-lg bg-slate-50 border p-3 flex flex-wrap items-center gap-2">{{ __('Who approves, who pays an advance and who closes each kind of request is designed in the flow designer.') }}
             <a href="{{ route('setup.rules') }}" class="btn btn-dark btn-sm ml-auto">⚙ {{ __('Open approval flows') }}</a></div>
         @endif
+        @if($title === 'Members & referral commission')
+          <div class="mt-4 text-sm rounded-lg bg-slate-50 border p-3 flex flex-wrap items-center gap-2">{{ __('Owners, partners, vendors and premium members: add them or import an Excel file, print their QR cards, and set the commission % for all food or per food category, type by type.') }}
+            <a href="{{ route('members.index') }}" class="btn btn-dark btn-sm ml-auto">👥 {{ __('Open members') }}</a> <a href="{{ route('members.rules') }}" class="btn btn-light btn-sm">% {{ __('Commission rates') }}</a></div>
+        @endif
+        @if($title === 'Fixed assets')
+          <div class="mt-4 text-sm rounded-lg bg-slate-50 border p-3 flex flex-wrap items-center gap-2">{{ __('Register fridges, ovens, ACs, furniture and vehicles, print barcode labels and follow their depreciation.') }}
+            <a href="{{ route('assets.index') }}" class="btn btn-dark btn-sm ml-auto">🏷 {{ __('Open fixed assets') }}</a></div>
+        @endif
         @if($title === 'Profit share & wallets')
           <div class="mt-4 text-sm rounded-lg bg-slate-50 border p-3 flex flex-wrap items-center gap-2">{{ __('Which products share profit, how much to the waiter and to each role, branch by branch.') }}
             <a href="{{ route('share.rules') }}" class="btn btn-dark btn-sm ml-auto">💰 {{ __('Open profit share rules') }}</a> <a href="{{ route('wallet.withdrawals') }}" class="btn btn-light btn-sm">{{ __('Withdrawal requests') }}</a></div>

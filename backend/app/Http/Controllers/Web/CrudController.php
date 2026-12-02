@@ -35,7 +35,7 @@ class CrudController extends Controller
         $cfg = $this->cfg($r, $res);
         $q = $this->query($cfg)->with($cfg['with'] ?? []);
         if ($res === 'users') {
-            $q->where('is_super_admin', false);
+            $q->where('is_super_admin', false)->where('account_type', 'STAFF'); // members (owners, partners …) have their own page
         }
         if ($r->filled('q') && ! empty($cfg['search'])) {
             $q->where(fn ($w) => collect($cfg['search'])->each(fn ($c) => $w->orWhere($c, 'like', '%'.$r->q.'%')));

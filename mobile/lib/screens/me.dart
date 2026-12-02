@@ -7,6 +7,7 @@ import '../core/ui.dart';
 import 'face_kiosk.dart';
 import 'shell.dart';
 import 'swaps.dart';
+import 'member.dart';
 import 'switch_account.dart';
 import 'wallet.dart';
 
@@ -42,6 +43,8 @@ class MeScreen extends StatelessWidget {
               onTap: () => s.switchBack(),
             ),
           ),
+        if (me['member_type'] != null && me['account_type'] != 'MEMBER')
+          ListTile(leading: const Icon(Icons.qr_code_2), title: Text(t('My referral card & commission')), subtitle: Text('${me['member_type_name'] ?? ''}'), trailing: const Icon(Icons.chevron_right), onTap: () => open(const MemberScreen())),
         if (me['is_super_admin'] == true)
           ListTile(leading: const Icon(Icons.switch_account), title: Text(t('Switch account (testing)')), subtitle: Text(t('Use the app as any demo account, one by one')), trailing: const Icon(Icons.chevron_right), onTap: () => open(const SwitchAccountScreen())),
         for (final tb in extraTabs)

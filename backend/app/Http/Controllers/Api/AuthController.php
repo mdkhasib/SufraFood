@@ -17,8 +17,8 @@ class AuthController extends Controller
     public function login(Request $r)
     {
         $r->validate(['login' => 'required|string', 'password' => 'required|string']);
-        $u = User::findForLogin((string) $r->login);
-        if (! $u || ! Hash::check($r->password, $u->password)) {
+        [$u, $demo] = \App\Support\DemoDb::login((string) $r->login, (string) $r->password, $r->boolean('demo')) ?? [null, false];
+        if (! $u) {
             return response()->json(['message' => 'Wrong employee ID / mobile number or password.'], 422);
         }
         if ($u->status !== 'ACTIVE') {
@@ -31,11 +31,11 @@ class AuthController extends Controller
         if ($device && ! $u->device_id) {
             $u->update(['device_id' => $device]);
         }
-        $token = $u->createToken($r->input('device_name', 'mobile'))->plainTextToken;
+        $token = \App\Support\DemoDb::token($u->createToken($r->input('device_name', 'mobile'))->plainTextToken);
         auth()->setUser($u);
-        Audit::log('auth.login', $u, null, ['device' => $device]);
+        Audit::log('auth.login', $u, null, ['device' => $device] + ($demo ? ['database' => 'demo'] : []));
 
-        return ['token' => $token, 'user' => P::me($u)];
+        return ['token' => $token, 'user' => P::me($u) + ['demo' => $demo]];
     }
 
     public function logout(Request $r)
@@ -47,7 +47,7 @@ class AuthController extends Controller
 
     public function me(Request $r)
     {
-        return P::me($r->user()) + self::switchInfo($r);
+        return P::me($r->user()) + self::switchInfo($r) + ['demo' => \App\Support\DemoDb::active()];
     }
 
     /** when this app token was made by the Super Admin's "switch account", say who switched */
@@ -58,7 +58,7 @@ class AuthController extends Controller
         if (! str_starts_with($name, \App\Services\AccountSwitch::TOKEN_PREFIX)) {
             return ['switched_by' => null];
         }
-        $admin = User::find((int) substr($name, strlen(\App\Services\AccountSwitch::TOKEN_PREFIX)));
+        $admin = User::on(\App\Support\DemoDb::prod())->find((int) substr($name, strlen(\App\Services\AccountSwitch::TOKEN_PREFIX)));
 
         return ['switched_by' => $admin ? ['id' => $admin->id, 'name' => $admin->name, 'employee_code' => $admin->employee_code] : null];
     }
@@ -66,20 +66,31 @@ class AuthController extends Controller
     /** Super Admin: the accounts they can switch into (key demo accounts first) */
     public function switchAccounts(Request $r)
     {
-        abort_unless($r->user()->is_super_admin, 403, 'Super Admin only.');
+        abort_unless($r->user()->is_super_admin && ! \App\Support\DemoDb::active(), 403, 'Super Admin only.');
+        if ($r->input('db') === 'demo') {
+            abort_unless(\App\Support\DemoDb::ready(), 422, 'The demo database is not built yet (Super Admin → Demo & production on the web).');
+            \App\Support\DemoDb::use(true);
+        }
 
         return \App\Services\AccountSwitch::accounts((string) $r->input('q'))->map(fn ($u) => \App\Services\AccountSwitch::row($u));
     }
 
     /** Super Admin: a token for another account; the app keeps the admin's own token to come back */
-    public function switchTo(Request $r, User $user)
+    public function switchTo(Request $r, int $user)
     {
         $admin = $r->user();
-        abort_unless(\App\Services\AccountSwitch::allowed($admin, $user), 403, 'Only the Super Admin can switch, and only into another active, non-Super-Admin account.');
-        $token = $user->createToken(\App\Services\AccountSwitch::TOKEN_PREFIX.$admin->id)->plainTextToken;
-        Audit::log('auth.switch', $user, null, ['by' => $admin->employee_code, 'via' => 'app']);
+        abort_unless($admin->is_super_admin && ! \App\Support\DemoDb::active(), 403, 'Super Admin only.');
+        $demo = $r->input('db') === 'demo';
+        if ($demo) {
+            abort_unless(\App\Support\DemoDb::ready(), 422, 'The demo database is not built yet.');
+            \App\Support\DemoDb::use(true);
+        }
+        $target = User::findOrFail($user);
+        abort_unless(\App\Services\AccountSwitch::allowed($admin, $target, $demo), 403, 'Only the Super Admin can switch, and only into another active, non-Super-Admin account.');
+        $token = \App\Support\DemoDb::token($target->createToken(\App\Services\AccountSwitch::TOKEN_PREFIX.$admin->id)->plainTextToken);
+        Audit::log('auth.switch', $target, null, ['by' => $admin->employee_code, 'via' => 'app'] + ($demo ? ['database' => 'demo'] : []));
 
-        return ['token' => $token, 'user' => P::me($user) + ['switched_by' => ['id' => $admin->id, 'name' => $admin->name, 'employee_code' => $admin->employee_code]]];
+        return ['token' => $token, 'user' => P::me($target) + ['demo' => $demo, 'switched_by' => ['id' => $admin->id, 'name' => $admin->name, 'employee_code' => $admin->employee_code]]];
     }
 
     public function language(Request $r)

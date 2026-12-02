@@ -9,6 +9,10 @@ class Menu
 {
     public static function for(User $u): array
     {
+        if ($u->isMember()) {
+            // owners, partners, vendors, premium members: their sales commission, wallet and withdrawals only
+            return ['Main' => [['My referral sales', 'members.mine', 'chart', true], ['My wallet', 'wallet', 'wallet', true], ['Notifications', 'notifications', 'bell', true]]];
+        }
         $p = fn (string ...$perms) => $u->hasAnyPerm($perms);
         $admin = $u->is_super_admin || $u->is_company_admin;
         // every item is tied to a feature: when the Super Admin switches a feature (or its module) OFF, the item disappears for everyone
@@ -23,6 +27,7 @@ class Menu
                 ['My attendance', 'attendance.me', 'clock', $p('attendance.self')],
                 ['My wallet', 'wallet', 'wallet', \App\Services\WalletService::on() || \App\Models\StaffWalletEntry::where('user_id', $u->id)->exists()],
                 ['Shift swaps', 'swaps.index', 'repeat', $p('shifts.swap', 'shifts.manage')],
+                ['My referral sales', 'members.mine', 'chart', (bool) $u->member_type],
             ],
             'Team & Org' => [
                 ['Org chart', 'org', 'users', $p('teams.view')],
@@ -34,6 +39,8 @@ class Menu
                 ['Stock', 'inv.stock', 'box', $p('inventory.view')],
                 ['Ready food stock report', 'inv.ready', 'file', $p('inventory.view', 'reports.management')],
                 ['Expiry & labels', 'expiry.index', 'tag', $p('inventory.view', 'production.work', 'production.manage')],
+                ['Fixed assets', 'assets.index', 'box', $p('assets.view', 'assets.manage')],
+                ['Item barcodes', 'assets.item_labels', 'tag', $p('inventory.view', 'inventory.manage')],
                 ['Recipes', 'inv.recipes', 'book', $p('production.manage') || ($p('inventory.manage') && $u->featureOn('production.plan'))],
                 ['Production', 'prod.index', 'fire', $p('production.manage', 'production.work')],
                 ['Deliveries', 'deliveries', 'truck', $p('dispatch.drive') || ($p('req.fulfil') && $u->featureOn('dispatch.delivery'))],
@@ -54,7 +61,7 @@ class Menu
                 ['POS orders', 'pos.orders', 'list', $p('pos.sell', 'pos.void')],
                 ['Table calls', 'calls.index', 'bell', \App\Services\QrOrderService::on() && $p('pos.table_calls')],
                 ['Table QR codes', 'qr.codes', 'grid', \App\Services\QrOrderService::on() && $p('pos.qr_codes')],
-                ['Table waiters', 'tables.waiters', 'users', \App\Services\QrOrderService::on() && $p('pos.qr_codes')],
+                ['Table waiters', 'tables.waiters', 'users', $p('pos.table_waiters') && $u->featureOn('pos.core')],
                 ['Home delivery', 'delivery.index', 'truck', \App\Support\Delivery::canView($u)],
                 ['Delivery report', 'delivery.report', 'chart', \App\Support\Delivery::on() && $p('delivery.manage', 'payroll.manage', 'delivery.order')],
                 ['Day summary', 'pos.summary', 'chart', $p('pos.void', 'reports.management', 'acc.view') && $u->featureOn('pos.core')],
@@ -94,6 +101,8 @@ class Menu
                 ['Approval flows', 'setup.rules', 'check', $admin],
                 ['Delegations', 'setup.delegations', 'link', $admin],
                 ['Profit share rules', 'share.rules', 'money', $admin || $p('acc.manage')],
+                ['Members & owners', 'members.index', 'users', $p('members.manage')],
+                ['Commission rates', 'members.rules', 'money', $p('members.manage')],
                 ['Company settings', 'setup.settings', 'cog', \App\Support\Features::canCompanySettings($u)],
             ],
             'Super Admin' => [
@@ -102,6 +111,8 @@ class Menu
                 ['Payment methods', ['crud.index', 'payment_methods'], 'money', $u->is_super_admin],
                 ['Audit log', 'super.audit', 'eye', $u->is_super_admin],
                 ['Demo accounts', 'super.demo', 'users', $u->is_super_admin],
+                ['Demo & production', 'super.demodb', 'toggle', $u->is_super_admin && ! \App\Support\DemoDb::active()],
+                ['App errors', 'super.app_errors', 'eye', $u->is_super_admin],
             ],
         ];
         $out = [];

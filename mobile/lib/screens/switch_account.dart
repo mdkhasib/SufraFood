@@ -16,12 +16,13 @@ class _SwitchAccountScreenState extends State<SwitchAccountScreen> {
   final q = TextEditingController();
   final key = GlobalKey<LoaderState<dynamic>>();
   bool busy = false;
+  bool demo = false;
 
   Future<void> go(Map a) async {
     setState(() => busy = true);
     try {
       Navigator.of(context).popUntil((r) => r.isFirst);
-      await Session.I.switchTo(a['id'] as int);
+      await Session.I.switchTo(a['id'] as int, demo: demo);
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } catch (e) {
@@ -49,11 +50,22 @@ class _SwitchAccountScreenState extends State<SwitchAccountScreen> {
             onSubmitted: (_) => key.currentState?.reload(),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: SegmentedButton<bool>(
+            segments: [ButtonSegment(value: false, label: Text(t('Production'))), ButtonSegment(value: true, label: Text('🧪 ${t('Demo database')}'))],
+            selected: {demo},
+            onSelectionChanged: (v) {
+              setState(() => demo = v.first);
+              key.currentState?.reload();
+            },
+          ),
+        ),
         if (busy) const LinearProgressIndicator(),
         Expanded(
           child: Loader<dynamic>(
             key: key,
-            load: () => Api.get('/switch-accounts', {'q': q.text.trim()}),
+            load: () => Api.get('/switch-accounts', {'q': q.text.trim(), if (demo) 'db': 'demo'}),
             builder: (context, data, reload) {
               final list = List<Map>.from(data as List);
               if (list.isEmpty) return Center(child: Text(t('No account found.')));

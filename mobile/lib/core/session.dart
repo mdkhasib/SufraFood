@@ -83,11 +83,11 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login(String server, String login, String password) async {
+  Future<void> login(String server, String login, String password, {bool demo = false}) async {
     Api.base = Api.normalize(server);
     final p = await SharedPreferences.getInstance();
     await p.setString('server', Api.base);
-    final r = await Api.post('/login', {'login': login.trim(), 'password': password, 'device_id': Api.deviceId, 'device_name': 'android'});
+    final r = await Api.post('/login', {'login': login.trim(), 'password': password, 'device_id': Api.deviceId, 'device_name': 'android', if (demo) 'demo': true});
     Api.token = r['token'];
     await p.setString('token', Api.token!);
     _setMe(r['user']);
@@ -97,8 +97,8 @@ class Session extends ChangeNotifier {
   }
 
   /// Super Admin: open the app as another account (to test it); the admin's own token is kept to come back.
-  Future<void> switchTo(int userId) async {
-    final r = await Api.post('/switch-accounts/$userId');
+  Future<void> switchTo(int userId, {bool demo = false}) async {
+    final r = await Api.post('/switch-accounts/$userId', {if (demo) 'db': 'demo'});
     final p = await SharedPreferences.getInstance();
     adminToken ??= Api.token;
     await p.setString('admin_token', adminToken!);

@@ -44,7 +44,8 @@
     <div class="flex flex-wrap gap-2 mb-3">
       <button class="btn btn-sm" :class="cat==='' ? 'btn-dark' : 'btn-light'" @click="cat=''">All</button>
       <template x-for="c in cats"><button class="btn btn-sm" :class="cat===c ? 'btn-dark' : 'btn-light'" @click="cat=c" x-text="c"></button></template>
-      <input x-model="q" class="inp !w-40 ml-auto" placeholder="search…">
+      <input x-model="q" @keydown.enter.prevent="scanAdd()" class="inp !w-44 ml-auto" placeholder="search / scan barcode…">
+      <button type="button" class="btn btn-dark btn-sm" onclick="fsToggle()" title="{{ __('Full screen') }}">⛶ <span x-text="fs ? '{{ __('Exit') }}' : '{{ __('Full screen') }}'"></span></button>
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
       <template x-for="m in menu.filter(m => (!cat || m.category===cat) && (!q || m.name.toLowerCase().includes(q.toLowerCase())))" :key="m.id">
@@ -61,32 +62,37 @@
   </div>
   <div class="lg:col-span-2">
     <div class="card p-4 sticky top-16">
-      <div class="flex items-center justify-between mb-2"><div class="font-semibold">Order <span x-text="orderNo || 'new'" class="text-slate-400"></span> <span x-show="isLocal()" x-cloak class="badge bg-amber-100 text-amber-800">offline</span></div>
+      <div class="flex items-center justify-between mb-2"><div class="font-semibold">Order <span x-text="orderNo || 'new'" class="text-slate-400"></span> <span x-show="isLocal()" x-cloak class="badge bg-amber-100 text-amber-800">offline</span> <span x-show="editing" x-cloak class="badge bg-purple-100 text-purple-800">✏️ {{ __('changing') }}</span></div>
         <div class="text-xs text-slate-500">{{ $shift->location->name }} · shift since {{ $shift->opened_at->format('h:i A') }}</div></div>
       <div class="flex gap-1 mb-2 text-xs">
-        <template x-for="t in ['DINE_IN','TAKEAWAY','DELIVERY']"><button class="btn btn-sm" :class="type===t ? 'btn-dark' : 'btn-light'" @click="type=t" :disabled="!!orderId" x-text="t.replace('_',' ')"></button></template>
-        <select x-show="type==='DINE_IN'" x-model="table" class="inp !py-1 !w-24" :disabled="!!orderId"><option value="">table</option>@foreach($tables as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select>
+        <template x-for="t in ['DINE_IN','TAKEAWAY','DELIVERY']"><button class="btn btn-sm" :class="type===t ? 'btn-dark' : 'btn-light'" @click="type=t" :disabled="locked()" x-text="t.replace('_',' ')"></button></template>
+        <select x-show="type==='DINE_IN'" x-model="table" class="inp !py-1 !w-24" :disabled="locked()"><option value="">table</option>@foreach($tables as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select>
       </div>
-      <input x-model="phone" class="inp mb-2 !py-1" :placeholder="type==='DELIVERY' && cfg.delivery ? 'customer phone *' : 'customer phone (optional)'" :disabled="!!orderId">
+      <div class="flex flex-wrap gap-1 mb-2">
+        <select x-model="waiter" class="inp !py-1 flex-1 min-w-[9rem]" :disabled="locked()" title="{{ __('Waiter (optional): gets the serve task and the profit share') }}"><option value="">🧑‍🍳 {{ __('waiter (optional)') }}</option>@foreach($waiters as $w)<option value="{{ $w['id'] }}">{{ $w['name'] }}</option>@endforeach</select>
+        <template x-if="cfg.referral"><div class="flex-1 min-w-[11rem] relative"><input x-model="ref" @change="refLookup()" @keydown.enter.prevent="refLookup()" class="inp !py-1" :class="refName ? '!border-green-500' : (refErr ? '!border-red-400' : '')" placeholder="🎁 {{ __('referral mobile / scan card') }}" :disabled="locked()">
+          <div class="text-[11px] mt-0.5" :class="refErr ? 'text-red-600' : 'text-green-700'" x-show="refName || refErr" x-text="refErr || ('✓ '+refName)"></div></div></template>
+      </div>
+      <input x-model="phone" class="inp mb-2 !py-1" :placeholder="type==='DELIVERY' && cfg.delivery ? 'customer phone *' : 'customer phone (optional)'" :disabled="locked()">
       @if($cfg['delivery'])
       <div x-show="type==='DELIVERY'" x-cloak class="rounded-lg bg-orange-50 border border-orange-200 p-2 mb-2 space-y-1">
         <div class="text-xs font-semibold text-orange-800">🛵 {{ __('Home delivery: the manager gives it to a rider') }}</div>
-        <input x-model="cust.customer_name" class="inp !py-1" placeholder="{{ __('customer name') }}" :disabled="!!orderId">
-        <textarea x-model="cust.delivery_address" rows="2" class="inp !py-1" placeholder="{{ __('delivery address *') }}" :disabled="!!orderId"></textarea>
-        <div class="flex gap-1"><input x-model="cust.delivery_area" class="inp !py-1" placeholder="{{ __('area') }}" :disabled="!!orderId"><input x-model="cust.delivery_note" class="inp !py-1" placeholder="{{ __('note') }}" :disabled="!!orderId"></div>
+        <input x-model="cust.customer_name" class="inp !py-1" placeholder="{{ __('customer name') }}" :disabled="locked()">
+        <textarea x-model="cust.delivery_address" rows="2" class="inp !py-1" placeholder="{{ __('delivery address *') }}" :disabled="locked()"></textarea>
+        <div class="flex gap-1"><input x-model="cust.delivery_area" class="inp !py-1" placeholder="{{ __('area') }}" :disabled="locked()"><input x-model="cust.delivery_note" class="inp !py-1" placeholder="{{ __('note') }}" :disabled="locked()"></div>
         <div class="text-[11px] text-orange-800">{{ __('Send KOT now; take the cash when the rider brings it back (Home delivery board), or press Pay if the customer already paid.') }}</div>
       </div>
       @endif
       <div class="divide-y max-h-64 overflow-y-auto">
         <template x-for="(l,i) in lines" :key="l.item_id"><div class="flex items-center gap-2 py-1.5 text-sm">
           <div class="flex-1" x-text="l.name"></div>
-          <button class="btn btn-light btn-sm" @click="l.qty>1 ? l.qty-- : lines.splice(i,1)" :disabled="!!orderId">−</button><b x-text="l.qty"></b><button class="btn btn-light btn-sm" @click="l.qty++" :disabled="!!orderId">+</button>
+          <button class="btn btn-light btn-sm" @click="l.qty>1 ? l.qty-- : lines.splice(i,1)" :disabled="locked()">−</button><b x-text="l.qty"></b><button class="btn btn-light btn-sm" @click="l.qty++" :disabled="locked()">+</button>
           <div class="w-16 text-right" x-text="'৳'+(l.qty*l.price).toFixed(0)"></div></div></template>
         <div x-show="!lines.length" class="text-center text-slate-400 py-6 text-sm">Tap menu items to add</div>
       </div>
       <div class="text-sm mt-3 space-y-1">
         <div class="flex justify-between"><span>Subtotal</span><span x-text="'৳'+sub().toFixed(2)"></span></div>
-        <div class="flex justify-between items-center"><span>Discount (max {{ $cfg['discount_limit'] }}%)</span><input type="number" x-model.number="discount" class="inp !w-24 !py-0.5 text-right" :disabled="!!orderId"></div>
+        <div class="flex justify-between items-center"><span>Discount (max {{ $cfg['discount_limit'] }}%)</span><input type="number" x-model.number="discount" class="inp !w-24 !py-0.5 text-right" :disabled="locked()"></div>
         <div class="flex justify-between" x-show="cfg.sc>0"><span x-text="'Service '+cfg.sc+'%'"></span><span x-text="'৳'+sc().toFixed(2)"></span></div>
         <div class="flex justify-between"><span x-text="'VAT '+cfg.vat+'%'"></span><span x-text="'৳'+vat().toFixed(2)"></span></div>
         <div class="flex justify-between text-xl font-bold border-t pt-1"><span>Total</span><span x-text="'৳'+total().toFixed(2)"></span></div>
@@ -100,8 +106,13 @@
       </div>
       <div class="grid grid-cols-2 gap-2 mt-3">
         <button x-show="!(_server && _server.kot_sent===false)" class="btn btn-dark justify-center" @click="kot()" :disabled="!lines.length || !!orderId || busy">🍳 Send KOT</button>
-        <button x-show="_server && _server.kot_sent===false" x-cloak class="btn justify-center bg-purple-600 text-white hover:bg-purple-700" @click="waiterKot()" :disabled="busy">🍳 Send waiter's KOT</button>
+        <button x-show="_server && _server.kot_sent===false" x-cloak class="btn justify-center bg-purple-600 text-white hover:bg-purple-700" @click="waiterKot()" :disabled="busy || !lines.length" x-text="editing ? '🍳 {{ __('Save & send KOT') }}' : '🍳 {{ __('Send waiter’s KOT') }}'"></button>
         <button class="btn btn-green justify-center" @click="payNow()" :disabled="!lines.length || busy">💰 Pay</button>
+      </div>
+      <div x-show="orderId && !isLocal()" x-cloak class="grid grid-cols-2 gap-2 mt-2">
+        <button x-show="!editing" class="btn btn-light btn-sm justify-center col-span-2" @click="editing=true">✏️ {{ __('Change this bill (items, type, table, waiter, referral)') }}</button>
+        <button x-show="editing" class="btn btn-primary btn-sm justify-center" @click="saveEdit(false)" :disabled="busy || !lines.length">💾 {{ __('Save changes') }}</button>
+        <button x-show="editing" class="btn btn-light btn-sm justify-center" @click="cancelEdit()">{{ __('Cancel') }}</button>
       </div>
       @if($cfg['delivery'])<a href="{{ route('delivery.index') }}" class="btn btn-light btn-sm w-full justify-center mt-2" x-show="online">🛵 {{ __('Home delivery board') }}@if($deliveriesOpen) <span class="badge bg-red-600 text-white">{{ $deliveriesOpen }}</span>@endif</a>@endif
       <div class="grid grid-cols-2 gap-2 mt-2"><button class="btn btn-light btn-sm justify-center" @click="printBill()" :disabled="!orderId" title="Guest bill before payment">🧾 Print bill</button>
@@ -117,11 +128,12 @@
 <script>
 function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first()->id }}'; return {
   menu: @json($menu), cfg: @json($cfg), methods: @json($methods), tables: @json($tables), serverOpen: @json($open),
-  cats: [], cat:'', q:'', lines:[], type:'DINE_IN', table:'', phone:'', discount:0, cust:{customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''},
+  cats: [], cat:'', q:'', lines:[], type:'DINE_IN', table:'', phone:'', discount:0, waiter:'', ref:'', refName:'', refErr:'', editing:false, fs:false, cust:{customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''},
   pays:[{payment_method_id:firstPm, amount:0, reference:''}], orderId:null, orderNo:null, busy:false, msg:'', err:false,
   online: true, outbox: [], localOpen: [], lastSync: null, syncing:false, syncMsg:'', syncErr:false, swReady:false,
   init(){
     this.cats=[...new Set(this.menu.map(m=>m.category))];
+    this.fs=fsOn(); window.addEventListener('fs-change', e=>this.fs=e.detail);
     if(this.cfg.qr){ this.qrLoad(); setInterval(()=>this.qrLoad(), 15000) }   // QR orders + table calls
     if(!this.cfg.offline) return;
     this.outbox=P.load('outbox'); this.localOpen=P.load('open'); this.lastSync=P.get('lastSync');
@@ -154,20 +166,30 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
     if(p && p.login){ this.syncErr=true; this.syncMsg='Your login has expired. Log in again (bills on this computer are safe), then press Sync.' }
     if(!was && this.online && this.mine().length) this.sync(true);   // network is back
     return p },
-  add(m){ if(this.orderId) return; const l=this.lines.find(x=>x.item_id===m.id); l ? l.qty++ : this.lines.push({item_id:m.id,name:m.name,name_bn:m.name_bn,price:+m.sale_price,qty:1}); },
+  locked(){ return !!this.orderId && !this.editing },
+  /** a barcode scanner (or typing the exact item code) + Enter adds the item */
+  scanAdd(){ const c=(this.q||'').trim().toUpperCase(); if(!c) return; const m=this.menu.find(x=>(x.code||'').toUpperCase()===c) || (this.menu.filter(x=>x.name.toLowerCase().includes(c.toLowerCase())).length===1 ? this.menu.find(x=>x.name.toLowerCase().includes(c.toLowerCase())) : null); if(m){ this.add(m); this.q='' } },
+  async refLookup(){ this.refName=''; this.refErr=''; const v=(this.ref||'').trim(); if(!v) return;
+    try{ const r=await fetch('{{ route('pos.referral') }}?phone='+encodeURIComponent(v),{headers:{Accept:'application/json'}}); const j=await r.json(); if(r.ok){ this.ref=j.phone; this.refName=j.name+' · '+j.type } else this.refErr=j.message||'Not found' }catch(e){ this.refErr='Network' } },
+  add(m){ if(this.locked()) return; const l=this.lines.find(x=>x.item_id===m.id); l ? l.qty++ : this.lines.push({item_id:m.id,name:m.name,name_bn:m.name_bn,price:+m.sale_price,qty:1}); },
   sub(){ return this.lines.reduce((s,l)=>s+l.qty*l.price,0) }, net(){ return this.sub()-(+this.discount||0) },
   sc(){ return Math.round(this.net()*this.cfg.sc)/100 }, vat(){ return Math.round((this.net()+this.sc())*this.cfg.vat)/100 },
   total(){ return Math.round((this.net()+this.sc()+this.vat())*100)/100 },
   change(){ return this.pays.reduce((s,p)=>s+(+p.amount||0),0)-this.total() },
   load(o){ this.reset(); this.orderId=o.id; this.orderNo=o.number; this.type=o.order_type; this.discount=+o.discount;
-    this.lines=o.lines.map(l=>({item_id:l.item_id,name:l.item.name,name_bn:l.item.name_bn,price:+l.price,qty:+l.qty})); this.pays[0].amount=+o.total; this._server=o;
-    if(o.kot_sent===false){ this.err=false; this.msg='🧑‍🍳 '+(o.waiter ? o.waiter.name : 'Waiter')+' took this order — check it and press “Send waiter’s KOT”' }
+    this.table=o.dining_table_id ? String(o.dining_table_id) : ''; this.waiter=o.waiter_id ? String(o.waiter_id) : ''; this.phone=o.customer_phone||'';
+    this.cust={customer_name:o.customer_name||'',delivery_address:o.delivery_address||'',delivery_area:o.delivery_area||'',delivery_note:o.delivery_note||''};
+    this.ref=o.referral_phone||''; this.refName=o.referrer ? o.referrer.name : ''; this.editing = o.kot_sent===false;
+    // one row per item (a running bill can have the same item more than once)
+    const by={}; for(const l of o.lines){ const k=l.item_id; by[k] ? by[k].qty+=(+l.qty) : (by[k]={item_id:k,name:l.item.name,name_bn:l.item.name_bn,price:+l.price,qty:+l.qty}) }
+    this.lines=Object.values(by); this.pays[0].amount=+o.total; this._server=o;
+    if(o.kot_sent===false){ this.err=false; this.msg='🧑‍🍳 '+(o.waiter ? o.waiter.name : 'Waiter')+' took this order — change it if needed, then press “Save & send KOT”' }
     // the customer already paid from the QR menu (bKash / Nagad): pre-fill it; the cashier checks the TrxID in the merchant app
     if(o.pay_claim_method){ const m=this.methods.find(x=>x.name.toLowerCase().includes(o.pay_claim_method.toLowerCase())); if(m) this.pays[0].payment_method_id=String(m.id); this.pays[0].reference=o.pay_claim_trx||'';
       this.msg='📲 Customer paid by '+o.pay_claim_method+' ৳'+Math.round(+o.pay_claim_amount)+' · TrxID '+o.pay_claim_trx+' — check it in the '+o.pay_claim_method+' app, then press Pay'; this.err=false } },
   loadLocal(o){ this.reset(); this.orderId=o.lid; this.orderNo=o.ref; this.type=o.order_type; this.table=o.dining_table_id||''; this.phone=o.customer_phone||''; this.discount=o.discount;
     this.lines=o.lines.map(l=>({...l})); this.pays[0].amount=o.total },
-  reset(){ this.lines=[]; this.orderId=null; this.orderNo=null; this._server=null; this.discount=0; this.table=''; this.phone=''; this.cust={customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''}; this.pays=[{payment_method_id:firstPm,amount:0,reference:''}] },
+  reset(){ this.lines=[]; this.orderId=null; this.orderNo=null; this._server=null; this.discount=0; this.table=''; this.phone=''; this.waiter=''; this.ref=''; this.refName=''; this.refErr=''; this.editing=false; this.cust={customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''}; this.pays=[{payment_method_id:firstPm,amount:0,reference:''}] },
   /** POST to the server; {offline:true} when the network / server cannot be reached. */
   async req(url, body){ this.busy=true; this.msg=''; try{
       let r; try{ r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':this.csrf()},body:JSON.stringify(body)}) }
@@ -178,13 +200,19 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
   // ---------- selling ----------
   async kot(){
     if(this.cfg.offline && !this.online) return this.localKot();
-    const j=await this.req('{{ route('pos.store') }}',{...(this.type==='DELIVERY' ? this.cust : {}), order_type:this.type,dining_table_id:this.table||null,customer_phone:this.phone,discount:+this.discount||0,lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
+    const j=await this.req('{{ route('pos.store') }}',{...(this.type==='DELIVERY' ? this.cust : {}), order_type:this.type,dining_table_id:this.table||null,customer_phone:this.phone,discount:+this.discount||0,waiter_id:this.waiter||null,referral:this.cfg.referral ? (this.ref||'') : undefined,lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
     if(j && j.offline) return this.cfg.offline ? this.localKot() : this.fail('Server not reachable.');
     if(j){ this.orderId=j.order.id; this.orderNo=j.order.number; if(!(+this.pays[0].amount)) this.pays[0].amount=+j.order.total; this.serverOpen.push(j.order) } },
   /** A waiter took this order in the app: check it, then send it to the kitchen. */
-  async waiterKot(){ if(!this._server) return;
+  async waiterKot(){ if(!this._server) return; if(this.editing) return this.saveEdit(true);
     const j=await this.req('{{ url('/pos/orders') }}/'+this._server.id+'/kot',{});
     if(j && j.order){ this._server.kot_sent=true; const i=this.serverOpen.findIndex(s=>s.id===j.order.id); if(i>=0) this.serverOpen[i]={...this.serverOpen[i], kot_sent:true}; this.err=false; this.msg='🍳 '+j.message } },
+  /** save the cashier's changes to an open bill (and send the waiter's KOT) */
+  async saveEdit(sendKot){ if(!this.orderId || this.isLocal()) return;
+    const j=await this.req('{{ url('/pos/orders') }}/'+this.orderId+'/update',{order_type:this.type,dining_table_id:this.table||null,waiter_id:this.waiter||null,customer_phone:this.phone,discount:+this.discount||0,
+      ...(this.type==='DELIVERY' ? this.cust : {}), referral:this.cfg.referral ? (this.ref||'') : undefined, send_kot:!!sendKot, lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
+    if(j && j.order){ const i=this.serverOpen.findIndex(s=>s.id===j.order.id); i>=0 ? (this.serverOpen[i]=j.order) : this.serverOpen.push(j.order); const m=j.message; this.load(j.order); this.editing=false; this.err=false; this.msg='✓ '+m } },
+  cancelEdit(){ if(this._server){ const o=this._server; this.load(o); this.editing=false; this.msg='' } },
   fail(m){ this.err=true; this.msg=m; return false },
   /** Build the offline bill record from the screen. */
   draft(){

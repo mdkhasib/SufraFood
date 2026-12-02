@@ -41,7 +41,7 @@ class AttendanceController extends Controller
     {
         $u = $r->user();
         $month = $r->input('month', now()->format('Y-m'));
-        $ids = $u->isGroupWide() ? User::where('is_super_admin', false)->pluck('id')->all() : array_unique(array_merge($u->subordinateIds(), $u->scopedUserIds()));
+        $ids = $u->isGroupWide() ? User::where('is_super_admin', false)->where('account_type', 'STAFF')->pluck('id')->all() : array_unique(array_merge($u->subordinateIds(), $u->scopedUserIds()));
         $q = User::with('location')->whereIn('id', $ids)->where('status', 'ACTIVE');
         $locId = $r->input('location_id', $u->isGroupWide() ? Location::where('code', 'BR-GUL')->value('id') : null);
         if ($locId) {
@@ -116,7 +116,7 @@ class AttendanceController extends Controller
     {
         $u = $r->user();
         $grants = ProxyGrant::with('proxy', 'staff', 'manager')->where('active', true)->when(! $u->isGroupWide(), fn ($q) => $q->where('manager_id', $u->id))->latest('id')->get();
-        $team = User::whereIn('id', $u->isGroupWide() ? User::where('is_super_admin', false)->pluck('id') : array_unique(array_merge($u->subordinateIds(), $u->scopedUserIds())))->where('status', 'ACTIVE')->orderBy('name')->get();
+        $team = User::whereIn('id', $u->isGroupWide() ? User::where('is_super_admin', false)->where('account_type', 'STAFF')->pluck('id') : array_unique(array_merge($u->subordinateIds(), $u->scopedUserIds())))->where('status', 'ACTIVE')->orderBy('name')->get();
 
         return view('attendance.grants', compact('grants', 'team'));
     }

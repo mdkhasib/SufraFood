@@ -10,8 +10,16 @@ use App\Http\Controllers\Api\StaffController as Staff;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [Auth::class, 'login'])->middleware('throttle:20,1');
+// the app reports errors it meets (camera, face scan …) — also before sign-in
+Route::post('/app-errors', function (\Illuminate\Http\Request $r) {
+    $u = auth('sanctum')->user();
+    \App\Models\AppError::create(['user_id' => $u?->id, 'where' => mb_substr((string) $r->input('where', 'app'), 0, 60), 'message' => mb_substr((string) $r->input('message', ''), 0, 8000),
+        'device' => mb_substr((string) $r->input('device', ''), 0, 190) ?: null, 'app_version' => mb_substr((string) $r->input('version', ''), 0, 20) ?: null]);
+
+    return ['ok' => true];
+})->middleware('throttle:30,1');
 Route::get('/ping', fn () => ['ok' => true, 'app' => config('app.name'), 'time' => now()->toIso8601String()]);
-Route::get('/branding', fn () => ['name' => \App\Support\Brand::name(), 'name_bn' => \App\Support\Features::setting('company.name_bn'), 'tagline' => \App\Support\Features::setting('company.tagline'), 'logo' => \App\Support\Brand::logoUrl(), 'initials' => \App\Support\Brand::initials()]);
+Route::get('/branding', fn () => ['name' => \App\Support\Brand::name(), 'name_bn' => \App\Support\Features::setting('company.name_bn'), 'tagline' => \App\Support\Features::setting('company.tagline'), 'logo' => \App\Support\Brand::logoUrl(), 'initials' => \App\Support\Brand::initials(), 'demo_mode' => \App\Support\DemoDb::modeOn()]);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [Auth::class, 'logout']);
@@ -87,6 +95,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/waiter/tables', [Staff::class, 'waiterBoard']);
     Route::get('/waiter/menu', [Staff::class, 'menu']);
     Route::post('/waiter/orders', [Staff::class, 'waiterOrder'])->middleware('throttle:30,1');
+    Route::get('/waiter/referral', [Staff::class, 'referral']);
+    Route::get('/member', [Staff::class, 'member']);
     Route::get('/my-wallet', [Staff::class, 'wallet']);
     Route::post('/my-wallet/withdraw', [Staff::class, 'withdraw']);
     Route::post('/me/payout', [Staff::class, 'payout']);

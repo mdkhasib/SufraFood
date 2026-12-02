@@ -38,9 +38,29 @@ class StaffController extends Controller
     public function waiterOrder(Request $r)
     {
         $r->validate(['table_id' => 'required|exists:dining_tables,id', 'lines' => 'required|array|min:1']);
-        $o = WaiterOrderService::place($r->user(), DiningTable::findOrFail($r->table_id), (array) $r->lines, $r->input('note'));
+        $o = WaiterOrderService::place($r->user(), DiningTable::findOrFail($r->table_id), (array) $r->lines, $r->input('note'), null, $r->input('referral'));
 
         return ['message' => $o->kot_sent ? 'Sent to the kitchen' : 'Sent to the cashier — they send the KOT', 'number' => $o->number, 'tables' => WaiterOrderService::board($r->user())];
+    }
+
+    /** waiter app: whose card is this (scanned QR or typed mobile)? */
+    public function referral(Request $r)
+    {
+        $m = \App\Services\MemberService::referrer((string) $r->input('code'));
+
+        return $m ? ['ok' => true, 'phone' => $m->phone, 'name' => $m->name, 'type' => \App\Services\MemberService::typeName($m->member_type)]
+            : response()->json(['ok' => false, 'message' => 'This card / number is not a member.'], 404);
+    }
+
+    /** a member's (owner, partner, vendor, premium) own page: card, commission and referral bills */
+    public function member(Request $r)
+    {
+        $u = $r->user();
+        abort_unless($u->member_type, 404, 'You are not a member.');
+
+        return ['name' => $u->name, 'phone' => $u->phone, 'code' => $u->employee_code, 'type' => \App\Services\MemberService::typeName($u->member_type),
+            'card' => \App\Services\MemberService::card($u), 'balance' => WalletService::balance($u), 'pending' => WalletService::pending($u),
+            'totals' => \App\Services\MemberService::totals($u), 'sales' => \App\Services\MemberService::sales($u, 60)];
     }
 
     // ---------- wallet ----------

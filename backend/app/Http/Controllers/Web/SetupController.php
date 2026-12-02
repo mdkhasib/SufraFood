@@ -89,6 +89,14 @@ class SetupController extends Controller
             'wallet.min_withdraw' => ['Minimum withdrawal ৳', 'number'],
             'wallet.methods' => ['Withdraw methods (comma separated: BKASH,NAGAD,BANK,CASH)', 'text'],
         ],
+        'Members & referral commission' => [
+            'referral.enabled' => ['Referral commission is ON (a POS bill with a member’s mobile number pays that member)', 'bool'],
+            'members.types' => ['Member types (KEY:Name, comma separated)', 'text'],
+            'members.password' => ['First password of imported members', 'select', ['LAST6' => 'Last 6 digits of their mobile number', 'MOBILE' => 'Their full mobile number']],
+        ],
+        'Fixed assets' => [
+            'assets.auto_depreciate' => ['Book last month’s depreciation automatically on the 1st of every month', 'bool'],
+        ],
         'Tasks & reminders' => [
             'tasks.assign_list' => ['Who shows in the “Assign task” list', 'select', ['LEADERS' => 'Direct reports + team leads/managers (no front-line crowd)', 'ALL' => 'Everyone below me']],
             'tasks.default_remind_before' => ['Default reminder before due (minutes)', 'number'],
@@ -288,7 +296,7 @@ class SetupController extends Controller
             'rules' => ApprovalRule::with('location', 'category')->orderBy('request_type')->orderBy('min_amount')->get(),
             'categories' => \App\Models\RequestCategory::orderBy('base_type')->orderBy('name')->get(),
             'roles' => Role::orderBy('name')->pluck('name', 'key'),
-            'users' => User::where('is_super_admin', false)->where('status', 'ACTIVE')->orderBy('name')->pluck('name', 'id'), 'locations' => Location::orderBy('name')->pluck('name', 'id'),
+            'users' => User::where('is_super_admin', false)->where('account_type', 'STAFF')->where('status', 'ACTIVE')->orderBy('name')->pluck('name', 'id'), 'locations' => Location::orderBy('name')->pluck('name', 'id'),
         ]);
     }
 
@@ -355,7 +363,7 @@ class SetupController extends Controller
 
     public function delegations()
     {
-        return view('setup.delegations', ['items' => Delegation::with('fromUser', 'toUser')->latest('id')->get(), 'users' => User::where('is_super_admin', false)->orderBy('name')->pluck('name', 'id')]);
+        return view('setup.delegations', ['items' => Delegation::with('fromUser', 'toUser')->latest('id')->get(), 'users' => User::where('is_super_admin', false)->where('account_type', 'STAFF')->orderBy('name')->pluck('name', 'id')]);
     }
 
     public function saveDelegation(Request $r)
