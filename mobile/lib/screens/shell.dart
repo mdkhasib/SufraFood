@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n.dart';
 import '../core/session.dart';
+import '../core/updater.dart';
 import 'attendance.dart';
 import 'dashboard.dart';
 import 'deliveries.dart';
@@ -59,6 +60,20 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // a newer app on the server: offer it once after sign-in (also in Me / More → "New version")
+    Updater.check().then((_) {
+      if (!mounted || !Updater.available) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 12),
+        content: Text('${t('New version')} ${Updater.latest!.version} ${t('is ready')}'),
+        action: SnackBarAction(label: t('Update'), onPressed: () => Updater.run(context)),
+      ));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

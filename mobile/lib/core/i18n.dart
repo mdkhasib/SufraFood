@@ -66,6 +66,13 @@ const Map<String, String> _bn = {
   'Look straight at the camera (do not turn or tilt your head)': 'সোজা ক্যামেরার দিকে তাকান (মাথা ঘোরাবেন না)', 'Keep your eyes open': 'চোখ খোলা রাখুন',
   'Face not clear — try again': 'মুখ পরিষ্কার নয় — আবার চেষ্টা করুন', 'That was a different face — start again': 'অন্য মুখ — আবার শুরু করুন',
   'Advance to pay': 'অগ্রিম দিতে হবে',
+  'Close': 'বন্ধ', 'Try again': 'আবার চেষ্টা করুন', 'Update': 'আপডেট', 'Cancelled.': 'বাতিল হয়েছে।', 'New version': 'নতুন ভার্সন',
+  'is ready': 'এসেছে', 'You have': 'আপনার আছে', 'App version': 'অ্যাপ ভার্সন', 'Update to': 'আপডেট করুন',
+  'Checking for updates…': 'আপডেট খোঁজা হচ্ছে…', 'Up to date · tap to check again': 'সর্বশেষ ভার্সন · আবার দেখতে চাপুন',
+  'Downloading the new version…': 'নতুন ভার্সন ডাউনলোড হচ্ছে…', 'The download is already running…': 'ডাউনলোড চলছে…',
+  'Android is asking to install it: tap “Update” / “Install”. Your login and data stay.': 'অ্যান্ড্রয়েড ইনস্টল করতে বলছে: “Update” / “Install” চাপুন। আপনার লগইন ও তথ্য থাকবে।',
+  'Allow this app to install updates: phone Settings → Apps → Sufra GroupOps → Install unknown apps → Allow. Then press Try again.': 'এই অ্যাপকে আপডেট ইনস্টলের অনুমতি দিন: ফোনের Settings → Apps → Sufra GroupOps → Install unknown apps → Allow। তারপর আবার চেষ্টা করুন চাপুন।',
+  'The update could not be downloaded. Check the internet and try again.': 'আপডেট ডাউনলোড হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।',
 };
 
 /// Translate a UI string to the current language (falls back to English).

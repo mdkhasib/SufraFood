@@ -8,6 +8,8 @@
   <div>👤 <b>{{ __('The member himself / herself') }}</b> — {{ __('the member gets this discount on the bill and this commission in the wallet.') }}</div>
   <div>👨‍👩‍👧 <b>{{ __('Friends & family of the member') }}</b> — {{ __('the guests get this (usually smaller) discount and the member gets this commission.') }}</div>
   <div class="text-xs text-slate-500">{{ __('Rates are % of the food on the bill, category by category. “All food” is used for every category whose two boxes are empty; put 0 to give nothing for a category. Commission is counted after all discounts, before VAT, and paid when the bill is paid.') }}</div>
+  <div class="rounded-lg bg-amber-50 border border-amber-200 px-2 py-1.5 text-amber-900">🔒 {{ __('Company limits') }}: {{ __('member discount at most') }} <b>{{ \App\Services\MemberService::maxDiscount() }}%</b> · {{ __('commission at most') }} <b>{{ \App\Services\MemberService::maxCommission() }}%</b> · {{ __('total discount on one bill (cashier + member) at most') }} <b>{{ \App\Services\PosService::maxDiscountPercent() }}%</b>@if((float) \App\Support\Features::setting('pos.max_discount_amount', 0) > 0) / ৳{{ number_format((float) \App\Support\Features::setting('pos.max_discount_amount', 0)) }}@endif.
+    @if(\App\Support\Features::canCompanySettings(auth()->user()))<a href="{{ route('setup.settings') }}" class="text-brand-700 underline">{{ __('Change in Company settings') }}</a>@endif</div>
   @unless(\App\Services\MemberService::on())<div class="text-red-700 font-semibold">{{ __('Member discount & commission are switched OFF in Company settings → Members & referral commission.') }}</div>@endunless
 </div>
 <form method="post" action="{{ route('members.rules.save') }}" x-data="{tab: @js(array_key_first($types))}">@csrf
@@ -29,7 +31,7 @@
             <td>{{ $c ?? __('All food') }}</td>
             @foreach(['SELF', 'GUEST'] as $m)
               @foreach(['d' => 'discount_percent', 'c' => 'percent'] as $f => $col)
-                <td><input type="number" step="any" min="0" max="100" name="r[{{ $k }}][{{ $m }}][{{ $key }}][{{ $f }}]" value="{{ $num($val($k, $c, $m, $col)) }}" class="inp !py-1 text-center" placeholder="{{ $c === null ? '0' : __('all food') }}"></td>
+                <td><input type="number" step="any" min="0" max="{{ $f === 'd' ? \App\Services\MemberService::maxDiscount() : \App\Services\MemberService::maxCommission() }}" name="r[{{ $k }}][{{ $m }}][{{ $key }}][{{ $f }}]" value="{{ $num($val($k, $c, $m, $col)) }}" class="inp !py-1 text-center" placeholder="{{ $c === null ? '0' : __('all food') }}"></td>
               @endforeach
             @endforeach
           </tr>

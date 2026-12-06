@@ -93,6 +93,8 @@ class SetupController extends Controller
             'referral.enabled' => ['Referral commission is ON (a POS bill with a member’s mobile number pays that member)', 'bool'],
             'members.types' => ['Member types (KEY:Name, comma separated)', 'text'],
             'members.password' => ['First password of imported members', 'select', ['LAST6' => 'Last 6 digits of their mobile number', 'MOBILE' => 'Their full mobile number']],
+            'members.max_discount_percent' => ['Highest member discount % a rate may give (higher rates are refused)', 'number'],
+            'members.max_commission_percent' => ['Highest commission % a rate may pay (higher rates are refused)', 'number'],
         ],
         'Fixed assets' => [
             'assets.auto_depreciate' => ['Book last month’s depreciation automatically on the 1st of every month', 'bool'],
@@ -140,6 +142,9 @@ class SetupController extends Controller
             'pos.sync_minutes' => ['Sync offline POS bills every (minutes)', 'number'],
             'orders.cutoff_time' => ['Food order cut-off time (next day)', 'time'],
             'pos.vat_percent' => ['POS VAT %', 'number'], 'pos.service_charge_percent' => ['POS service charge %', 'number'],
+            'pos.kot_print' => ['Print a kitchen ticket (KOT) when the cashier sends food to the kitchen (new items only for a running table)', 'bool'],
+            'pos.max_total_discount_percent' => ['Maximum discount on one bill % (cashier discount + member discount together, for everyone)', 'number'],
+            'pos.max_discount_amount' => ['Maximum discount on one bill ৳ (0 = no Taka limit)', 'number'],
             'purchase.price_flag_percent' => ['Flag purchase price above last price by %', 'number'],
         ],
     ];

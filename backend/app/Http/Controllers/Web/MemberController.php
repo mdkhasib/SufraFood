@@ -103,6 +103,26 @@ class MemberController extends Controller
     public function saveRules(Request $r)
     {
         $n = 0;
+        // nobody can save a rate above the company caps (Company settings → Members & referral commission)
+        $maxD = MemberService::maxDiscount();
+        $maxC = MemberService::maxCommission();
+        $bad = [];
+        foreach ((array) $r->input('r', []) as $type => $modes) {
+            foreach ((array) $modes as $mode => $cats) {
+                foreach ((array) $cats as $cat => $v) {
+                    $label = (MemberService::types()[$type] ?? $type).' · '.($mode === 'SELF' ? 'self' : 'guests').' · '.($cat === '_all' ? 'all food' : $cat);
+                    if ((float) ($v['d'] ?? 0) > $maxD + 0.001) {
+                        $bad[] = $label.': discount '.(float) $v['d'].'% (max '.$maxD.'%)';
+                    }
+                    if ((float) ($v['c'] ?? 0) > $maxC + 0.001) {
+                        $bad[] = $label.': commission '.(float) $v['c'].'% (max '.$maxC.'%)';
+                    }
+                }
+            }
+        }
+        if ($bad) {
+            return back()->withInput()->with('error', 'Not saved — above the company limit: '.implode('; ', array_slice($bad, 0, 6)).(count($bad) > 6 ? ' …' : '').'. Change the limit in Company settings first if it is right.');
+        }
         foreach ((array) $r->input('r', []) as $type => $modes) {
             if (! isset(MemberService::types()[$type])) {
                 continue;

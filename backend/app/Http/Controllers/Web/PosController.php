@@ -36,6 +36,9 @@ class PosController extends Controller
         $waiters = $shift ? \App\Services\TableWaiterService::candidates($shift->location_id)->map(fn ($w) => ['id' => $w->id, 'name' => $w->name])->values() : collect();
         $cfg['referral'] = \App\Services\MemberService::on();
         $cfg['member_rates'] = $cfg['referral'] ? \App\Services\MemberService::ratesForPos() : [];
+        $cfg['max_pct'] = PosService::maxDiscountPercent();
+        $cfg['max_amt'] = max(0, (float) Features::setting('pos.max_discount_amount', 0));
+        $cfg['kot_print'] = (bool) (int) Features::setting('pos.kot_print', 1);
 
         return view('pos.index', compact('shift', 'menu', 'tables', 'methods', 'open', 'cfg', 'branches', 'deliveriesOpen', 'waiters'));
     }
@@ -189,6 +192,23 @@ class PosController extends Controller
         $o = \App\Services\WaiterOrderService::sendKot($order, $r->user());
 
         return ['ok' => true, 'order' => $o->load('waiter'), 'message' => 'KOT sent to the kitchen'];
+    }
+
+    /**
+     * Kitchen ticket (KOT) to print: the items not printed yet (a running table prints only what was added),
+     * or every kitchen item with ?all=1 (reprint). Opened in a hidden frame by the POS; it prints itself.
+     */
+    public function kotTicket(Request $r, PosOrder $order)
+    {
+        abort_unless($this->canKitchen($r, $order), 403);
+        $all = $r->boolean('all');
+        $lines = $order->lines()->with('item')->where('kot_status', '!=', 'HOLD')->when(! $all, fn ($q) => $q->whereNull('kot_printed_at'))->orderBy('id')->get();
+        $addOn = ! $all && $order->lines()->whereNotNull('kot_printed_at')->exists();
+        if ($lines->isNotEmpty()) {
+            $order->lines()->whereIn('id', $lines->pluck('id'))->whereNull('kot_printed_at')->update(['kot_printed_at' => now()]);
+        }
+
+        return view('pos.kot', ['o' => $order->load('table', 'waiter', 'location', 'cashier'), 'lines' => $lines, 'addOn' => $addOn, 'reprint' => $all, 'by' => $r->user()]);
     }
 
     /** "All ready": every waiting item of one order. */

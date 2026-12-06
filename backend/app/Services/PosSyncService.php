@@ -132,6 +132,7 @@ class PosSyncService
             if ($pct > $limit + 0.001) {
                 throw new BizException('Discount '.round($pct, 1).'% is above your limit of '.$limit.'%.');
             }
+            PosService::checkCaps($sub, $discount, 0);
             // VAT / service charge with the rates the POS had when the bill was made (kept within sane bounds)
             $vatPct = min(30, max(0, (float) ($d['vat_pct'] ?? Features::setting('pos.vat_percent', 5))));
             $scPct = min(30, max(0, (float) ($d['sc_pct'] ?? Features::setting('pos.service_charge_percent', 0))));

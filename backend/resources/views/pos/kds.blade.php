@@ -35,6 +35,7 @@
           <span><b x-text="l.qty+'×'"></b> <span x-text="l.name"></span> <span class="text-xs text-slate-400" x-text="l.name_bn"></span>
             <span x-show="l.note" class="block text-xs text-amber-700" x-text="'📝 '+l.note"></span></span><span class="text-green-600">✓</span></button></template>
         <button type="button" class="btn btn-sm mt-2 bg-green-600 text-white hover:bg-green-700" @click="orderReady(o.id)">✓ {{ __('Whole order ready') }}</button>
+        <button type="button" class="btn btn-sm btn-light mt-2" @click="printKot(o.id)" title="{{ __('Print the kitchen ticket (items not printed yet)') }}">🖨 KOT</button>
       </div>
     </template>
   </div>
@@ -58,6 +59,7 @@ function kds(){ return { orders:[], loaded:false, err:'', fresh:[], seen:null, s
   },
   post(url){ return fetch(url,{method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content,Accept:'application/json'}}) },
   async ready(id){ await this.post('{{ url('/kds') }}/'+id+'/ready'); this.load() },
+  printKot(id){ const f=document.createElement('iframe'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0'; f.src='{{ url('/pos/orders') }}/'+id+'/kot-ticket'; document.body.appendChild(f); setTimeout(()=>f.remove(), 60000) },
   async orderReady(id){ await this.post('{{ url('/kds/order') }}/'+id+'/ready'); this.load() },
   beep(){ try { const c=new (window.AudioContext||window.webkitAudioContext)(), o=c.createOscillator(), g=c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value=880; g.gain.value=0.15; o.start(); setTimeout(()=>{o.stop(); c.close()}, 350) } catch(e){} } } }
 </script>

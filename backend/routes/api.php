@@ -21,6 +21,17 @@ Route::post('/app-errors', function (\Illuminate\Http\Request $r) {
 Route::get('/ping', fn () => ['ok' => true, 'app' => config('app.name'), 'time' => now()->toIso8601String()]);
 Route::get('/branding', fn () => ['name' => \App\Support\Brand::name(), 'name_bn' => \App\Support\Features::setting('company.name_bn'), 'tagline' => \App\Support\Features::setting('company.tagline'), 'logo' => \App\Support\Brand::logoUrl(), 'initials' => \App\Support\Brand::initials(), 'demo_mode' => \App\Support\DemoDb::modeOn()]);
 
+// the newest Android app on this server: the app's profile shows "Update" when its own build is older
+Route::get('/app-version', function () {
+    $rel = (array) config('groupops.app_release');
+    $file = public_path('downloads/sufra-groupops.apk');
+    $size = is_file($file) ? filesize($file) : 0;
+    $ready = $size > 0 && (empty($rel['bytes']) || (int) $rel['bytes'] === $size);
+
+    return ['version' => $rel['version'] ?? null, 'build' => (int) ($rel['build'] ?? 0), 'notes' => $rel['notes'] ?? null,
+        'ready' => $ready, 'size' => $size, 'url' => route('apk')];
+});
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [Auth::class, 'logout']);
     Route::get('/me', [Auth::class, 'me']);

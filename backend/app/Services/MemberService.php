@@ -109,13 +109,24 @@ class MemberService
     /** commission % for the member */
     public static function percentFor(string $type, ?string $category, string $mode = 'GUEST'): float
     {
-        return (float) (static::rule($type, $category, $mode)?->percent ?? 0);
+        return min(static::maxCommission(), (float) (static::rule($type, $category, $mode)?->percent ?? 0));
+    }
+
+    /** Company settings caps: no rate can give more discount / pay more commission than these. */
+    public static function maxDiscount(): float
+    {
+        return max(0, min(100, (float) Features::setting('members.max_discount_percent', 20)));
+    }
+
+    public static function maxCommission(): float
+    {
+        return max(0, min(100, (float) Features::setting('members.max_commission_percent', 15)));
     }
 
     /** discount % on the bill (the member eating, or their guests) */
     public static function discountFor(string $type, ?string $category, string $mode = 'GUEST'): float
     {
-        return (float) (static::rule($type, $category, $mode)?->discount_percent ?? 0);
+        return min(static::maxDiscount(), (float) (static::rule($type, $category, $mode)?->discount_percent ?? 0));
     }
 
     /** the member discount of a bill, line by line (category rates) */
@@ -141,7 +152,7 @@ class MemberService
     public static function ratesForPos(): array
     {
         return CommissionRule::where('active', true)->get(['member_type', 'category', 'applies_to', 'percent', 'discount_percent'])
-            ->map(fn ($r) => ['type' => $r->member_type, 'cat' => $r->category, 'mode' => $r->applies_to, 'disc' => (float) $r->discount_percent, 'comm' => (float) $r->percent])->values()->all();
+            ->map(fn ($r) => ['type' => $r->member_type, 'cat' => $r->category, 'mode' => $r->applies_to, 'disc' => min(static::maxDiscount(), (float) $r->discount_percent), 'comm' => min(static::maxCommission(), (float) $r->percent)])->values()->all();
     }
 
     /** A bill was paid: commission to the referral member. Safe to call twice. */

@@ -217,6 +217,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/pos/orders/{order}/pay', [PosController::class, 'pay'])->name('pos.pay')->middleware('perm:pos.sell');
     Route::post('/pos/orders/{order}/update', [PosController::class, 'update'])->name('pos.update')->middleware('perm:pos.sell');
     Route::post('/pos/orders/{order}/kot', [PosController::class, 'sendKot'])->name('pos.kot')->middleware('perm:pos.sell');
+    Route::get('/pos/orders/{order}/kot-ticket', [PosController::class, 'kotTicket'])->name('pos.kot.ticket')->middleware('perm:pos.sell|pos.kds');
     Route::post('/pos/orders/{order}/void', [PosController::class, 'void'])->name('pos.void')->middleware('perm:pos.void');
     Route::get('/pos/orders', [PosController::class, 'orders'])->name('pos.orders')->middleware('perm:pos.sell|pos.void');
     Route::get('/pos/receipt/{order}', [PosController::class, 'receipt'])->name('pos.receipt')->middleware('perm:pos.sell|pos.void');

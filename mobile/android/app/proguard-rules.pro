@@ -14,3 +14,10 @@
 -keep class androidx.camera.** { *; }
 -dontwarn com.google.mlkit.**
 -dontwarn com.google.android.gms.**
+# in-app update (ota_update: OkHttp download + FileProvider)
+-keep class sk.fourq.otaupdate.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

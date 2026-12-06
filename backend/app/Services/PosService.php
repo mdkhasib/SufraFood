@@ -215,10 +215,44 @@ class PosService
         if ($pct > $limit + 0.001) {
             throw new BizException('Discount '.round($pct, 1).'% is above your limit of '.$limit.'%. Ask the manager.');
         }
+        $member = static::checkCaps($sub, $discount, $member);
         $net = $sub - $discount - $member;
         $sc = round($net * (float) Features::setting('pos.service_charge_percent', 0) / 100, 2);
         $vat = round(($net + $sc) * (float) Features::setting('pos.vat_percent', 5) / 100, 2);
         $o->update(['subtotal' => round($sub, 2), 'discount' => round($discount + $member, 2), 'member_discount' => round($member, 2), 'service_charge' => $sc, 'vat' => $vat, 'total' => round($net + $sc + $vat, 2)]);
+    }
+
+    /**
+     * Company limits for every bill, for everyone (Super Admin too — they change the limit in Company settings):
+     * the cashier's discount + the member discount together may not go above "Maximum discount on one bill" (% and ৳).
+     * A member discount alone that is above the limit is cut down to it; then the cashier's own discount must fit.
+     * Returns the member discount to use.
+     */
+    public static function checkCaps(float $sub, float $manual, float $member): float
+    {
+        if ($sub <= 0) {
+            return 0;
+        }
+        $maxPct = static::maxDiscountPercent();
+        $maxAmt = max(0, (float) Features::setting('pos.max_discount_amount', 0));
+        $cap = $sub * $maxPct / 100;
+        if ($maxAmt > 0) {
+            $cap = min($cap, $maxAmt);
+        }
+        $cap = round($cap, 2);
+        $member = round(min($member, $cap), 2);
+        if ($manual + $member > $cap + 0.009) {
+            $what = $member > 0 ? ' (your ৳'.number_format($manual, 2).' + member ৳'.number_format($member, 2).')' : '';
+            throw new BizException('Total discount ৳'.number_format($manual + $member, 2).$what.' is above the company limit of ৳'.number_format($cap, 2)
+                .' ('.rtrim(rtrim(number_format($maxPct, 2), '0'), '.').'%'.($maxAmt > 0 ? ', at most ৳'.number_format($maxAmt, 0) : '').' a bill). Lower the discount.');
+        }
+
+        return $member;
+    }
+
+    public static function maxDiscountPercent(): float
+    {
+        return max(0, min(100, (float) Features::setting('pos.max_total_discount_percent', 30)));
     }
 
     /** payments: [[payment_method_id, amount, reference?]] — cash may exceed (change is given back). */

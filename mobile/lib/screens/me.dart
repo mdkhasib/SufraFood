@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/session.dart';
 import '../core/ui.dart';
+import '../core/updater.dart';
 import 'face_kiosk.dart';
 import 'shell.dart';
 import 'swaps.dart';
@@ -74,6 +75,7 @@ class MeScreen extends StatelessWidget {
             onSelectionChanged: (v) => s.setLang(v.first),
           ),
         ),
+        const UpdateTile(),
         ListTile(leading: const Icon(Icons.dns_outlined), title: Text(t('Server address')), subtitle: Text(Api.base)),
         ListTile(
           leading: const Icon(Icons.logout, color: Colors.red),

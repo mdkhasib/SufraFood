@@ -5,7 +5,9 @@ import 'package:http/http.dart' as http;
 
 import 'api.dart';
 
-const appVersion = '1.4.0';
+const appVersion = '1.5.0';
+/// must match the +build in pubspec.yaml and config/groupops.php app_release.build on the server
+const appBuild = 8;
 
 /// Sends an error the app met on this phone to the server (Super Admin → App errors), so problems with the camera,
 /// face scan or QR scan can be seen and fixed. Never throws.

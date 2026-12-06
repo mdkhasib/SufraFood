@@ -2,6 +2,14 @@
 
 return [
     /*
+    | The Android app on the server (public/downloads/sufra-groupops.apk). Change with every new APK: the app compares
+    | its own build number and offers "Update" in the profile. bytes = the APK's size, so the app is told only once the
+    | new file is really online (0 = do not check).
+    */
+    'app_release' => ['version' => '1.5.0', 'build' => 8, 'bytes' => 28409630,
+        'notes' => 'Update from inside the app · kitchen ticket (KOT) printing · discount limits'],
+
+    /*
     | Feature catalogue. Super Admin switches each one OFF / PILOT / ON.
     | key => [module, name, depends_on[]]
     */
@@ -194,6 +202,11 @@ return [
         'kpi.w_attendance' => 30,
         'orders.cutoff_time' => '20:00',
         'pos.vat_percent' => 5,
+        'pos.max_total_discount_percent' => 30, // nobody (cashier discount + member discount together) can go above this % of a bill
+        'pos.max_discount_amount' => 0, // and above this many Taka on one bill (0 = no Taka limit)
+        'pos.kot_print' => 1, // print a kitchen ticket (KOT) when the cashier sends food to the kitchen
+        'members.max_discount_percent' => 20, // the highest member discount % a rate can give
+        'members.max_commission_percent' => 15, // the highest commission % a rate can pay
         'referral.enabled' => 1, // commission to the referral member (owner, partner, vendor, premium) of a POS bill
         'members.types' => 'OWNER:Owner,PARTNER:Partner,VENDOR:Vendor,PREMIUM:Premium member',
         'members.password' => 'LAST6', // first password of imported members: LAST6 = last 6 digits of the mobile number
