@@ -91,13 +91,13 @@ class PosService
         if (array_key_exists('referral', $data)) {
             $raw = trim((string) ($data['referral'] ?? ''));
             if ($raw === '') {
-                $out += ['referral_user_id' => null, 'referral_phone' => null];
+                $out += ['referral_user_id' => null, 'referral_phone' => null, 'referral_mode' => null];
             } else {
                 $m = MemberService::referrer($raw);
                 if (! $m) {
                     throw new BizException('No member with the referral number '.$raw.'.');
                 }
-                $out += ['referral_user_id' => $m->id, 'referral_phone' => $m->phone];
+                $out += ['referral_user_id' => $m->id, 'referral_phone' => $m->phone, 'referral_mode' => MemberService::mode($data['referral_mode'] ?? 'GUEST')];
             }
         }
 
@@ -186,7 +186,7 @@ class PosService
             }
             $o->update($head + static::waiterAndReferral($data, $o->location_id));
             $sub = (float) $o->lines()->sum('total');
-            static::price($o, $u, $sub, (float) ($data['discount'] ?? $o->discount));
+            static::price($o, $u, $sub, (float) ($data['discount'] ?? $o->manualDiscount()));
             if ($type === 'DELIVERY' && ! $wasDelivery && \App\Support\Delivery::on()) {
                 DeliveryService::afterPlaced($o->fresh(), $u);
             }
@@ -198,9 +198,15 @@ class PosService
         });
     }
 
+    /**
+     * $discount = the cashier's own discount (checked against their limit). The member discount (owner eating, or the
+     * owner's friends / family) is added on top from Company settings → commission rates; "discount" holds both,
+     * "member_discount" the member part.
+     */
     public static function price(PosOrder $o, User $u, float $sub, float $discount): void
     {
         $discount = max(0, $discount);
+        $member = min(max(0, $sub - $discount), MemberService::memberDiscount($o));
         if ($discount > $sub) {
             throw new BizException('Discount is more than the bill.');
         }
@@ -209,10 +215,10 @@ class PosService
         if ($pct > $limit + 0.001) {
             throw new BizException('Discount '.round($pct, 1).'% is above your limit of '.$limit.'%. Ask the manager.');
         }
-        $net = $sub - $discount;
+        $net = $sub - $discount - $member;
         $sc = round($net * (float) Features::setting('pos.service_charge_percent', 0) / 100, 2);
         $vat = round(($net + $sc) * (float) Features::setting('pos.vat_percent', 5) / 100, 2);
-        $o->update(['subtotal' => round($sub, 2), 'discount' => round($discount, 2), 'service_charge' => $sc, 'vat' => $vat, 'total' => round($net + $sc + $vat, 2)]);
+        $o->update(['subtotal' => round($sub, 2), 'discount' => round($discount + $member, 2), 'member_discount' => round($member, 2), 'service_charge' => $sc, 'vat' => $vat, 'total' => round($net + $sc + $vat, 2)]);
     }
 
     /** payments: [[payment_method_id, amount, reference?]] — cash may exceed (change is given back). */

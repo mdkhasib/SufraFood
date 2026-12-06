@@ -34,7 +34,7 @@ class WaiterOrderService
     }
 
     /** lines: [[item_id, qty, note?]] — added to the table's open bill, or a new one. */
-    public static function place(User $u, DiningTable $t, array $lines, ?string $note = null, ?int $guests = null, ?string $referral = null): PosOrder
+    public static function place(User $u, DiningTable $t, array $lines, ?string $note = null, ?int $guests = null, ?string $referral = null, ?string $referralMode = null): PosOrder
     {
         if (! static::on()) {
             throw new BizException('Waiter orders are switched off in Company settings.');
@@ -48,7 +48,7 @@ class WaiterOrderService
         }
         $direct = (bool) (int) Features::setting('pos.waiter_direct_kot', 0);
         // a member's card scanned by the waiter: the bill pays them commission
-        $ref = trim((string) $referral) !== '' ? PosService::waiterAndReferral(['referral' => $referral], $t->location_id) : [];
+        $ref = trim((string) $referral) !== '' ? PosService::waiterAndReferral(['referral' => $referral, 'referral_mode' => $referralMode], $t->location_id) : [];
         $note = trim(mb_substr((string) $note, 0, 200));
 
         $o = DB::transaction(function () use ($u, $t, $lines, $note, $direct, $ref) {
@@ -77,7 +77,7 @@ class WaiterOrderService
                 $o->lines()->create(['item_id' => $item->id, 'qty' => $q, 'price' => $item->sale_price, 'total' => round($q * $item->sale_price, 2), 'note' => $lineNote ?: null, 'kot_status' => $direct ? 'NEW' : 'HOLD']);
                 $add += $q * $item->sale_price;
             }
-            PosService::price($o, $o->cashier ?? User::find($o->cashier_id), round($o->subtotal + $add, 2), (float) $o->discount);
+            PosService::price($o, $o->cashier ?? User::find($o->cashier_id), round($o->subtotal + $add, 2), $o->manualDiscount());
             $o->update(['kot_sent' => $direct]);
 
             return $o->fresh(['lines.item', 'table']);

@@ -70,8 +70,12 @@
       </div>
       <div class="flex flex-wrap gap-1 mb-2">
         <select x-model="waiter" class="inp !py-1 flex-1 min-w-[9rem]" :disabled="locked()" title="{{ __('Waiter (optional): gets the serve task and the profit share') }}"><option value="">🧑‍🍳 {{ __('waiter (optional)') }}</option>@foreach($waiters as $w)<option value="{{ $w['id'] }}">{{ $w['name'] }}</option>@endforeach</select>
-        <template x-if="cfg.referral"><div class="flex-1 min-w-[11rem] relative"><input x-model="ref" @change="refLookup()" @keydown.enter.prevent="refLookup()" class="inp !py-1" :class="refName ? '!border-green-500' : (refErr ? '!border-red-400' : '')" placeholder="🎁 {{ __('referral mobile / scan card') }}" :disabled="locked()">
+        <template x-if="cfg.referral"><div class="flex-1 min-w-[11rem] relative"><input x-model="ref" @input="if(!ref){ refName=''; refType=''; refErr='' }" @change="refLookup()" @keydown.enter.prevent="refLookup()" class="inp !py-1" :class="refName ? '!border-green-500' : (refErr ? '!border-red-400' : '')" placeholder="🎁 {{ __('referral mobile / scan card') }}" :disabled="locked()">
           <div class="text-[11px] mt-0.5" :class="refErr ? 'text-red-600' : 'text-green-700'" x-show="refName || refErr" x-text="refErr || ('✓ '+refName)"></div></div></template>
+      </div>
+      <div x-show="cfg.referral && refType" x-cloak class="grid grid-cols-2 gap-1 mb-2 text-xs">
+        <button type="button" class="btn btn-sm justify-center" :class="refMode==='SELF' ? 'bg-orange-600 text-white' : 'btn-light'" @click="refMode='SELF'" :disabled="locked()">👤 {{ __('Member himself') }}</button>
+        <button type="button" class="btn btn-sm justify-center" :class="refMode==='GUEST' ? 'bg-sky-600 text-white' : 'btn-light'" @click="refMode='GUEST'" :disabled="locked()">👨‍👩‍👧 {{ __('Friend / family') }}</button>
       </div>
       <input x-model="phone" class="inp mb-2 !py-1" :placeholder="type==='DELIVERY' && cfg.delivery ? 'customer phone *' : 'customer phone (optional)'" :disabled="locked()">
       @if($cfg['delivery'])
@@ -93,6 +97,7 @@
       <div class="text-sm mt-3 space-y-1">
         <div class="flex justify-between"><span>Subtotal</span><span x-text="'৳'+sub().toFixed(2)"></span></div>
         <div class="flex justify-between items-center"><span>Discount (max {{ $cfg['discount_limit'] }}%)</span><input type="number" x-model.number="discount" class="inp !w-24 !py-0.5 text-right" :disabled="locked()"></div>
+        <div class="flex justify-between text-green-700" x-show="memberDisc()>0" x-cloak><span x-text="(refMode==='SELF' ? '👤 {{ __('Member discount') }}' : '👨‍👩‍👧 {{ __('Member’s guest discount') }}')"></span><span x-text="'-৳'+memberDisc().toFixed(2)"></span></div>
         <div class="flex justify-between" x-show="cfg.sc>0"><span x-text="'Service '+cfg.sc+'%'"></span><span x-text="'৳'+sc().toFixed(2)"></span></div>
         <div class="flex justify-between"><span x-text="'VAT '+cfg.vat+'%'"></span><span x-text="'৳'+vat().toFixed(2)"></span></div>
         <div class="flex justify-between text-xl font-bold border-t pt-1"><span>Total</span><span x-text="'৳'+total().toFixed(2)"></span></div>
@@ -128,7 +133,7 @@
 <script>
 function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first()->id }}'; return {
   menu: @json($menu), cfg: @json($cfg), methods: @json($methods), tables: @json($tables), serverOpen: @json($open),
-  cats: [], cat:'', q:'', lines:[], type:'DINE_IN', table:'', phone:'', discount:0, waiter:'', ref:'', refName:'', refErr:'', editing:false, fs:false, cust:{customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''},
+  cats: [], cat:'', q:'', lines:[], type:'DINE_IN', table:'', phone:'', discount:0, waiter:'', ref:'', refName:'', refErr:'', refType:'', refMode:'GUEST', editing:false, fs:false, cust:{customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''},
   pays:[{payment_method_id:firstPm, amount:0, reference:''}], orderId:null, orderNo:null, busy:false, msg:'', err:false,
   online: true, outbox: [], localOpen: [], lastSync: null, syncing:false, syncMsg:'', syncErr:false, swReady:false,
   init(){
@@ -170,16 +175,20 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
   /** a barcode scanner (or typing the exact item code) + Enter adds the item */
   scanAdd(){ const c=(this.q||'').trim().toUpperCase(); if(!c) return; const m=this.menu.find(x=>(x.code||'').toUpperCase()===c) || (this.menu.filter(x=>x.name.toLowerCase().includes(c.toLowerCase())).length===1 ? this.menu.find(x=>x.name.toLowerCase().includes(c.toLowerCase())) : null); if(m){ this.add(m); this.q='' } },
   async refLookup(){ this.refName=''; this.refErr=''; const v=(this.ref||'').trim(); if(!v) return;
-    try{ const r=await fetch('{{ route('pos.referral') }}?phone='+encodeURIComponent(v),{headers:{Accept:'application/json'}}); const j=await r.json(); if(r.ok){ this.ref=j.phone; this.refName=j.name+' · '+j.type } else this.refErr=j.message||'Not found' }catch(e){ this.refErr='Network' } },
+    try{ const r=await fetch('{{ route('pos.referral') }}?phone='+encodeURIComponent(v),{headers:{Accept:'application/json'}}); const j=await r.json(); if(r.ok){ this.ref=j.phone; this.refName=j.name+' · '+j.type; this.refType=j.member_type } else { this.refErr=j.message||'Not found'; this.refType='' } }catch(e){ this.refErr='Network' } },
+  /** member discount of the bill (the server works it out again when saving) */
+  memberDisc(){ if(!this.cfg.referral || !this.refType || !this.ref) return 0; const R=this.cfg.member_rates||[];
+    const rate=c=>{ const mine=R.filter(r=>r.type===this.refType && r.mode===this.refMode); return (mine.find(r=>r.cat===c) || mine.find(r=>r.cat===null) || {disc:0}).disc };
+    return Math.round(this.lines.reduce((s,l)=>s+l.qty*l.price*rate(l.cat ?? (this.menu.find(m=>m.id===l.item_id)||{}).category)/100,0)*100)/100 },
   add(m){ if(this.locked()) return; const l=this.lines.find(x=>x.item_id===m.id); l ? l.qty++ : this.lines.push({item_id:m.id,name:m.name,name_bn:m.name_bn,price:+m.sale_price,qty:1}); },
-  sub(){ return this.lines.reduce((s,l)=>s+l.qty*l.price,0) }, net(){ return this.sub()-(+this.discount||0) },
+  sub(){ return this.lines.reduce((s,l)=>s+l.qty*l.price,0) }, net(){ return this.sub()-(+this.discount||0)-this.memberDisc() },
   sc(){ return Math.round(this.net()*this.cfg.sc)/100 }, vat(){ return Math.round((this.net()+this.sc())*this.cfg.vat)/100 },
   total(){ return Math.round((this.net()+this.sc()+this.vat())*100)/100 },
   change(){ return this.pays.reduce((s,p)=>s+(+p.amount||0),0)-this.total() },
-  load(o){ this.reset(); this.orderId=o.id; this.orderNo=o.number; this.type=o.order_type; this.discount=+o.discount;
+  load(o){ this.reset(); this.orderId=o.id; this.orderNo=o.number; this.type=o.order_type; this.discount=Math.round(((+o.discount)-(+o.member_discount||0))*100)/100;
     this.table=o.dining_table_id ? String(o.dining_table_id) : ''; this.waiter=o.waiter_id ? String(o.waiter_id) : ''; this.phone=o.customer_phone||'';
     this.cust={customer_name:o.customer_name||'',delivery_address:o.delivery_address||'',delivery_area:o.delivery_area||'',delivery_note:o.delivery_note||''};
-    this.ref=o.referral_phone||''; this.refName=o.referrer ? o.referrer.name : ''; this.editing = o.kot_sent===false;
+    this.ref=o.referral_phone||''; this.refName=o.referrer ? o.referrer.name : ''; this.refType=o.referrer ? o.referrer.member_type : ''; this.refMode=o.referral_mode||'GUEST'; this.editing = o.kot_sent===false;
     // one row per item (a running bill can have the same item more than once)
     const by={}; for(const l of o.lines){ const k=l.item_id; by[k] ? by[k].qty+=(+l.qty) : (by[k]={item_id:k,name:l.item.name,name_bn:l.item.name_bn,price:+l.price,qty:+l.qty}) }
     this.lines=Object.values(by); this.pays[0].amount=+o.total; this._server=o;
@@ -189,7 +198,7 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
       this.msg='📲 Customer paid by '+o.pay_claim_method+' ৳'+Math.round(+o.pay_claim_amount)+' · TrxID '+o.pay_claim_trx+' — check it in the '+o.pay_claim_method+' app, then press Pay'; this.err=false } },
   loadLocal(o){ this.reset(); this.orderId=o.lid; this.orderNo=o.ref; this.type=o.order_type; this.table=o.dining_table_id||''; this.phone=o.customer_phone||''; this.discount=o.discount;
     this.lines=o.lines.map(l=>({...l})); this.pays[0].amount=o.total },
-  reset(){ this.lines=[]; this.orderId=null; this.orderNo=null; this._server=null; this.discount=0; this.table=''; this.phone=''; this.waiter=''; this.ref=''; this.refName=''; this.refErr=''; this.editing=false; this.cust={customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''}; this.pays=[{payment_method_id:firstPm,amount:0,reference:''}] },
+  reset(){ this.lines=[]; this.orderId=null; this.orderNo=null; this._server=null; this.discount=0; this.table=''; this.phone=''; this.waiter=''; this.ref=''; this.refName=''; this.refErr=''; this.refType=''; this.refMode='GUEST'; this.editing=false; this.cust={customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''}; this.pays=[{payment_method_id:firstPm,amount:0,reference:''}] },
   /** POST to the server; {offline:true} when the network / server cannot be reached. */
   async req(url, body){ this.busy=true; this.msg=''; try{
       let r; try{ r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':this.csrf()},body:JSON.stringify(body)}) }
@@ -200,7 +209,7 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
   // ---------- selling ----------
   async kot(){
     if(this.cfg.offline && !this.online) return this.localKot();
-    const j=await this.req('{{ route('pos.store') }}',{...(this.type==='DELIVERY' ? this.cust : {}), order_type:this.type,dining_table_id:this.table||null,customer_phone:this.phone,discount:+this.discount||0,waiter_id:this.waiter||null,referral:this.cfg.referral ? (this.ref||'') : undefined,lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
+    const j=await this.req('{{ route('pos.store') }}',{...(this.type==='DELIVERY' ? this.cust : {}), order_type:this.type,dining_table_id:this.table||null,customer_phone:this.phone,discount:+this.discount||0,waiter_id:this.waiter||null,referral:this.cfg.referral ? (this.ref||'') : undefined,referral_mode:this.refMode,lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
     if(j && j.offline) return this.cfg.offline ? this.localKot() : this.fail('Server not reachable.');
     if(j){ this.orderId=j.order.id; this.orderNo=j.order.number; if(!(+this.pays[0].amount)) this.pays[0].amount=+j.order.total; this.serverOpen.push(j.order) } },
   /** A waiter took this order in the app: check it, then send it to the kitchen. */
@@ -210,13 +219,14 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
   /** save the cashier's changes to an open bill (and send the waiter's KOT) */
   async saveEdit(sendKot){ if(!this.orderId || this.isLocal()) return;
     const j=await this.req('{{ url('/pos/orders') }}/'+this.orderId+'/update',{order_type:this.type,dining_table_id:this.table||null,waiter_id:this.waiter||null,customer_phone:this.phone,discount:+this.discount||0,
-      ...(this.type==='DELIVERY' ? this.cust : {}), referral:this.cfg.referral ? (this.ref||'') : undefined, send_kot:!!sendKot, lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
+      ...(this.type==='DELIVERY' ? this.cust : {}), referral:this.cfg.referral ? (this.ref||'') : undefined, referral_mode:this.refMode, send_kot:!!sendKot, lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
     if(j && j.order){ const i=this.serverOpen.findIndex(s=>s.id===j.order.id); i>=0 ? (this.serverOpen[i]=j.order) : this.serverOpen.push(j.order); const m=j.message; this.load(j.order); this.editing=false; this.err=false; this.msg='✓ '+m } },
   cancelEdit(){ if(this._server){ const o=this._server; this.load(o); this.editing=false; this.msg='' } },
   fail(m){ this.err=true; this.msg=m; return false },
   /** Build the offline bill record from the screen. */
   draft(){
     if(this.type==='DELIVERY') return this.fail('Home delivery needs the network (rider, board). Take it as TAKEAWAY or wait for the network.');
+    if(this.ref) return this.fail('A member number (discount + commission) needs the network. Remove it or wait for the network.');
     const sub=this.sub(), d=+this.discount||0;
     if(d>sub) return this.fail('Discount is more than the bill.');
     if(sub>0 && d/sub*100 > this.cfg.discount_limit+0.001) return this.fail('Discount is above your limit of '+this.cfg.discount_limit+'%.');

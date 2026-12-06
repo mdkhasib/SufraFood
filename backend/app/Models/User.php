@@ -28,7 +28,7 @@ class User extends Authenticatable
             'face_signature' => 'array',
             'face_verified_at' => 'datetime',
             'joined_at' => 'date',
-            'last_seen_at' => 'datetime',
+            'last_seen_at' => 'datetime', 'track_last_at' => 'datetime', 'track_away_since' => 'datetime', 'track_alerted_at' => 'datetime',
             'basic_salary' => 'float',
             'house_rent' => 'float',
             'medical' => 'float',

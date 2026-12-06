@@ -51,6 +51,8 @@ class _TodayScreenState extends State<TodayScreen> {
       final r = await Api.post(path, {...fix, ...extra});
       if (mounted) toast(context, r['message'] ?? 'OK');
       key.currentState?.reload();
+      // checked in / out: start or stop on-duty location sharing
+      Session.I.refreshMe().catchError((_) {});
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } catch (e) {

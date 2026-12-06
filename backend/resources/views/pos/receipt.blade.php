@@ -61,7 +61,8 @@
   <div class="hr"></div>
   <table>
     <tr><td>{{ __('Subtotal') }}</td><td class="r">{{ number_format($o->subtotal, 2) }}</td></tr>
-    @if($o->discount > 0)<tr><td>{{ __('Discount') }}</td><td class="r">-{{ number_format($o->discount, 2) }}</td></tr>@endif
+    @if($o->discount - $o->member_discount > 0.004)<tr><td>{{ __('Discount') }}</td><td class="r">-{{ number_format($o->discount - $o->member_discount, 2) }}</td></tr>@endif
+    @if($o->member_discount > 0)<tr><td>{{ $o->referral_mode === 'SELF' ? __('Member discount') : __('Member guest discount') }}</td><td class="r">-{{ number_format($o->member_discount, 2) }}</td></tr>@endif
     @if($o->service_charge > 0)<tr><td>{{ __('Service charge') }}</td><td class="r">{{ number_format($o->service_charge, 2) }}</td></tr>@endif
     <tr><td>VAT {{ rtrim(rtrim(number_format((float) $S('pos.vat_percent', 5), 2), '0'), '.') }}%</td><td class="r">{{ number_format($o->vat, 2) }}</td></tr>
   </table>

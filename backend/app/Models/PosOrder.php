@@ -86,6 +86,12 @@ class PosOrder extends Model
         return $this->belongsTo(DiningTable::class, 'dining_table_id');
     }
 
+    /** the cashier's own discount (without the member discount) */
+    public function manualDiscount(): float
+    {
+        return round(max(0, (float) $this->discount - (float) $this->member_discount), 2);
+    }
+
     /** the member (owner, partner, vendor, premium) who referred this bill */
     public function referrer()
     {

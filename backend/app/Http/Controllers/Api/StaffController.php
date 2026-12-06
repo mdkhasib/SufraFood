@@ -38,7 +38,7 @@ class StaffController extends Controller
     public function waiterOrder(Request $r)
     {
         $r->validate(['table_id' => 'required|exists:dining_tables,id', 'lines' => 'required|array|min:1']);
-        $o = WaiterOrderService::place($r->user(), DiningTable::findOrFail($r->table_id), (array) $r->lines, $r->input('note'), null, $r->input('referral'));
+        $o = WaiterOrderService::place($r->user(), DiningTable::findOrFail($r->table_id), (array) $r->lines, $r->input('note'), null, $r->input('referral'), $r->input('referral_mode'));
 
         return ['message' => $o->kot_sent ? 'Sent to the kitchen' : 'Sent to the cashier — they send the KOT', 'number' => $o->number, 'tables' => WaiterOrderService::board($r->user())];
     }
@@ -48,7 +48,9 @@ class StaffController extends Controller
     {
         $m = \App\Services\MemberService::referrer((string) $r->input('code'));
 
-        return $m ? ['ok' => true, 'phone' => $m->phone, 'name' => $m->name, 'type' => \App\Services\MemberService::typeName($m->member_type)]
+        return $m ? ['ok' => true, 'phone' => $m->phone, 'name' => $m->name, 'type' => \App\Services\MemberService::typeName($m->member_type), 'member_type' => $m->member_type,
+            'self' => ['discount' => \App\Services\MemberService::discountFor($m->member_type, null, 'SELF'), 'commission' => \App\Services\MemberService::percentFor($m->member_type, null, 'SELF')],
+            'guest' => ['discount' => \App\Services\MemberService::discountFor($m->member_type, null, 'GUEST'), 'commission' => \App\Services\MemberService::percentFor($m->member_type, null, 'GUEST')]]
             : response()->json(['ok' => false, 'message' => 'This card / number is not a member.'], 404);
     }
 

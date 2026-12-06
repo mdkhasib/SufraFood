@@ -1,7 +1,7 @@
 {{-- One person in the org chart (top-down). $n = node array, $depth --}}
 @php($c = $n['team']['color'] ?? 'slate')
 <li x-data="{open: {{ $depth < 2 ? 'true' : 'false' }}}">
-  <div class="org-card inline-block text-left rounded-xl border bg-white shadow-sm w-48 align-top border-t-4 border-t-{{ $c }}-500" data-search="{{ strtolower($n['name'].' '.$n['code'].' '.$n['position'].' '.($n['team']['name'] ?? '')) }}">
+  <div class="org-card inline-block text-left rounded-xl border bg-white shadow-sm w-48 align-top border-t-4 border-t-{{ $c }}-500" data-id="{{ $n['id'] }}" data-name="{{ $n['name'] }}" @if($n['can_edit']) draggable="true" @endif data-search="{{ strtolower($n['name'].' '.$n['code'].' '.$n['position'].' '.($n['team']['name'] ?? '')) }}">
     <div class="p-2.5">
       <div class="flex items-start gap-2">
         <div class="h-8 w-8 shrink-0 rounded-full grid place-items-center text-xs font-bold bg-{{ $c }}-100 text-{{ $c }}-800">{{ collect(explode(' ', $n['name']))->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->join('') }}</div>

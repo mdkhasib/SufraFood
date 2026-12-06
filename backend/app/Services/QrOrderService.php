@@ -113,7 +113,7 @@ class QrOrderService
                 $o->lines()->create(['item_id' => $item->id, 'qty' => $q, 'price' => $item->sale_price, 'total' => round($q * $item->sale_price, 2), 'note' => $lineNote ?: null, 'kot_status' => 'NEW']);
                 $add += $q * $item->sale_price;
             }
-            PosService::price($o, $o->cashier ?? User::find($o->cashier_id), round($o->subtotal + $add, 2), (float) $o->discount);
+            PosService::price($o, $o->cashier ?? User::find($o->cashier_id), round($o->subtotal + $add, 2), $o->manualDiscount());
 
             return $o->fresh(['lines.item', 'table', 'location']);
         });

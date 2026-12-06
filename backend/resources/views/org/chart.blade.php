@@ -15,6 +15,8 @@
   .org ul ul::before{content:'';position:absolute;top:0;left:50%;border-left:2px solid #cbd5e1;width:0;height:22px}
   .org > ul{padding-top:0}
   .org-hit{outline:3px solid #f97316;outline-offset:2px}
+  .org-drop{outline:3px dashed #16a34a;outline-offset:3px}
+  .org-card[draggable]{cursor:grab}
 </style>
 
 <div class="card p-3 mb-3 flex flex-wrap items-center gap-2" x-data>
@@ -33,7 +35,7 @@
   <span class="text-xs text-slate-500 {{ $view==='chart' ? '' : 'ml-auto' }}">{{ $total }} {{ __('people') }}</span>
   @if($me->hasPerm('teams.view'))<a href="{{ route('teams') }}" class="btn btn-dark btn-sm">{{ __('Teams') }}</a>@endif
 </div>
-<p class="text-xs text-slate-500 mb-3">{{ __('Lines show who reports to whom. Card colour = team. Use “+ Task” to give work straight to anyone under you, “Reports to” to move a person, and ⌖ to open just that part of the tree.') }}</p>
+<p class="text-xs text-slate-500 mb-3">{{ __('Lines show who reports to whom. Card colour = team. Use “+ Task” to give work straight to anyone under you (or a whole team), and ⌖ to open just that part of the tree.') }} @if($me->hasPerm('teams.manage'))<b>{{ __('Drag a person’s card onto another person to put them under that person') }}</b>{{ __(', or use “Reports to”.') }}@endif</p>
 
 @if(!$tree)
   <div class="card p-8 text-center text-slate-500">{{ __('Nobody to show.') }}</div>
@@ -70,6 +72,20 @@
   let orgScale = 1;
   // start centred on the top of the tree
   window.addEventListener('load', () => setTimeout(() => { const box = document.getElementById('orgbox'), top = document.querySelector('#orgzoom .org-card'); if (box && top) { const a = top.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollLeft += a.left + a.width / 2 - (b.left + box.clientWidth / 2); } }, 120));
+  // drag a card onto another card: "goes under" that person (same check as "Reports to")
+  (function () {
+    let drag = null;
+    document.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('.org-card[draggable]'); if (!c) return; drag = c; e.dataTransfer.effectAllowed = 'move'; c.style.opacity = .5 });
+    document.addEventListener('dragend', () => { if (drag) drag.style.opacity = ''; document.querySelectorAll('.org-drop').forEach(x => x.classList.remove('org-drop')); drag = null });
+    document.addEventListener('dragover', e => { const c = e.target.closest && e.target.closest('.org-card'); if (!drag || !c || c === drag) return; e.preventDefault(); document.querySelectorAll('.org-drop').forEach(x => x.classList.remove('org-drop')); c.classList.add('org-drop') });
+    document.addEventListener('drop', e => {
+      const c = e.target.closest && e.target.closest('.org-card'); if (!drag || !c || c === drag) return; e.preventDefault();
+      if (!confirm(drag.dataset.name + ' → ' + @js(__('reports to')) + ' ' + c.dataset.name + '?')) return;
+      const f = document.createElement('form'); f.method = 'post'; f.action = @js(url('/org')) + '/' + drag.dataset.id + '/manager';
+      f.innerHTML = '<input type="hidden" name="_token" value="' + document.querySelector('meta[name=csrf-token]').content + '"><input type="hidden" name="manager_id" value="' + c.dataset.id + '">';
+      document.body.appendChild(f); f.submit();
+    });
+  })();
   function orgZoom(d) { const el = document.getElementById('orgzoom'); if (!el) return; orgScale = d === 0 ? 1 : Math.min(1.6, Math.max(0.4, orgScale + d)); el.style.transform = 'scale(' + orgScale + ')'; }
   function orgFind(q) {
     q = q.trim().toLowerCase();

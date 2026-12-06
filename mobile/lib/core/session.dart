@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'tracker.dart';
 
 /// Logged-in user, permissions, enabled features and language.
 class Session extends ChangeNotifier {
@@ -76,6 +77,7 @@ class Session extends ChangeNotifier {
     me = Map<String, dynamic>.from(m);
     perms = Set<String>.from(me!['permissions'] ?? []);
     features = Set<String>.from(me!['features'] ?? []);
+    Tracker.sync(me);
   }
 
   Future<void> refreshMe() async {
@@ -146,6 +148,7 @@ class Session extends ChangeNotifier {
       }
     }
     adminToken = null;
+    Tracker.stop();
     Api.token = null;
     me = null;
     perms = {};

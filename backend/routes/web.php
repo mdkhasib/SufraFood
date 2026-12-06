@@ -87,6 +87,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/demo-db', [\App\Http\Controllers\Web\DemoDbController::class, 'index'])->name('demodb');
         Route::post('/demo-db', [\App\Http\Controllers\Web\DemoDbController::class, 'save'])->name('demodb.save');
         Route::post('/demo-db/build', [\App\Http\Controllers\Web\DemoDbController::class, 'build'])->name('demodb.build');
+        Route::post('/demo-db/connection', [\App\Http\Controllers\Web\DemoDbController::class, 'connection'])->name('demodb.connection');
         Route::get('/app-errors', [AdminController::class, 'appErrors'])->name('app_errors');
     });
 
@@ -251,6 +252,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/members/commission', [$M, 'saveRules'])->name('members.rules.save');
         Route::post('/members/{member}', [$M, 'update'])->name('members.update')->whereNumber('member');
     });
+
+    // on-duty movement tracking (branch geofence)
+    Route::get('/tracking', [\App\Http\Controllers\Web\TrackingController::class, 'index'])->name('tracking')->middleware('perm:attendance.team_view');
+    Route::get('/tracking/feed', [\App\Http\Controllers\Web\TrackingController::class, 'feed'])->name('tracking.feed')->middleware('perm:attendance.team_view');
+    Route::post('/tracking/zone/{location}', [\App\Http\Controllers\Web\TrackingController::class, 'zone'])->name('tracking.zone')->middleware('perm:attendance.team_view|attendance.manage');
 
     // fixed assets + barcode labels
     Route::get('/assets', [\App\Http\Controllers\Web\AssetController::class, 'index'])->name('assets.index')->middleware('perm:assets.view|assets.manage');

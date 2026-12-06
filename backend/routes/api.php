@@ -97,6 +97,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/waiter/orders', [Staff::class, 'waiterOrder'])->middleware('throttle:30,1');
     Route::get('/waiter/referral', [Staff::class, 'referral']);
     Route::get('/member', [Staff::class, 'member']);
+    // on-duty position (branch geofence): the app sends it every few minutes while checked in
+    Route::post('/track', fn (\Illuminate\Http\Request $r) => \App\Services\TrackingService::ping($r->user(), (float) $r->validate(['lat' => 'required|numeric|between:-90,90', 'lng' => 'required|numeric|between:-180,180'])['lat'], (float) $r->input('lng'), $r->filled('accuracy') ? (float) $r->input('accuracy') : null))->middleware('throttle:30,1');
     Route::get('/my-wallet', [Staff::class, 'wallet']);
     Route::post('/my-wallet/withdraw', [Staff::class, 'withdraw']);
     Route::post('/me/payout', [Staff::class, 'payout']);

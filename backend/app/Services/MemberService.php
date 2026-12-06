@@ -75,18 +75,73 @@ class MemberService
         return $phone ? User::where('phone', $phone)->whereNotNull('member_type')->where('status', 'ACTIVE')->first() : null;
     }
 
+    /** what the member's card QR holds: just the mobile number */
     public static function card(User $u): string
     {
-        return 'SUFRA-REF:'.$u->phone;
+        return $u->phone;
     }
 
-    /** the % for a member type and a menu category: the category's own rate wins over "all food" */
-    public static function percentFor(string $type, ?string $category): float
-    {
-        $rules = CommissionRule::where('member_type', $type)->where('active', true)->get();
-        $r = $category !== null ? $rules->firstWhere('category', $category) : null;
+    /** who is eating on a member's number */
+    public const MODES = ['SELF' => 'Member himself / herself', 'GUEST' => 'Friend / family of the member'];
 
-        return (float) (($r ?? $rules->whereNull('category')->first())?->percent ?? 0);
+    public static function mode(?string $m): string
+    {
+        return strtoupper((string) $m) === 'SELF' ? 'SELF' : 'GUEST';
+    }
+
+    protected static array $rulesCache = [];
+
+    /** the rule for a member type, menu category and mode: the category's own rule wins over "all food" */
+    public static function rule(string $type, ?string $category, string $mode = 'GUEST'): ?CommissionRule
+    {
+        $rules = static::$rulesCache[$type] ??= CommissionRule::where('member_type', $type)->where('active', true)->get();
+        $mode = static::mode($mode);
+        $mine = $rules->where('applies_to', $mode);
+
+        return ($category !== null ? $mine->firstWhere('category', $category) : null) ?? $mine->whereNull('category')->first();
+    }
+
+    public static function flush(): void
+    {
+        static::$rulesCache = [];
+    }
+
+    /** commission % for the member */
+    public static function percentFor(string $type, ?string $category, string $mode = 'GUEST'): float
+    {
+        return (float) (static::rule($type, $category, $mode)?->percent ?? 0);
+    }
+
+    /** discount % on the bill (the member eating, or their guests) */
+    public static function discountFor(string $type, ?string $category, string $mode = 'GUEST'): float
+    {
+        return (float) (static::rule($type, $category, $mode)?->discount_percent ?? 0);
+    }
+
+    /** the member discount of a bill, line by line (category rates) */
+    public static function memberDiscount(PosOrder $o): float
+    {
+        if (! static::on() || ! $o->referral_user_id) {
+            return 0;
+        }
+        $type = User::whereKey($o->referral_user_id)->value('member_type');
+        if (! $type) {
+            return 0;
+        }
+        $sum = 0;
+        foreach ($o->lines()->with('item')->get() as $l) {
+            $pct = static::discountFor($type, $l->item?->category, $o->referral_mode ?? 'GUEST');
+            $sum += (float) $l->total * $pct / 100;
+        }
+
+        return round($sum, 2);
+    }
+
+    /** all rates, for the POS screen to show the discount before saving */
+    public static function ratesForPos(): array
+    {
+        return CommissionRule::where('active', true)->get(['member_type', 'category', 'applies_to', 'percent', 'discount_percent'])
+            ->map(fn ($r) => ['type' => $r->member_type, 'cat' => $r->category, 'mode' => $r->applies_to, 'disc' => (float) $r->discount_percent, 'comm' => (float) $r->percent])->values()->all();
     }
 
     /** A bill was paid: commission to the referral member. Safe to call twice. */
@@ -100,11 +155,11 @@ class MemberService
             return 0;
         }
         $o->loadMissing('lines.item');
-        $factor = $o->subtotal > 0 ? max(0, ($o->subtotal - $o->discount) / $o->subtotal) : 0; // after the bill discount, before VAT
+        $factor = $o->subtotal > 0 ? max(0, ($o->subtotal - $o->discount) / $o->subtotal) : 0; // after all discounts (member's too), before VAT
         $total = 0;
         $why = [];
         foreach ($o->lines as $l) {
-            $pct = static::percentFor($m->member_type, $l->item?->category);
+            $pct = static::percentFor($m->member_type, $l->item?->category, $o->referral_mode ?? 'GUEST');
             if ($pct <= 0) {
                 continue;
             }
@@ -118,7 +173,7 @@ class MemberService
         DB::transaction(function () use ($o, $m, $total, $why) {
             if ($total > 0) {
                 StaffWalletEntry::create(['user_id' => $m->id, 'amount' => $total, 'type' => 'COMMISSION', 'ref_type' => 'PosOrder', 'ref_id' => $o->id,
-                    'location_id' => $o->location_id, 'note' => $o->number.' · '.implode(', ', array_unique($why))]);
+                    'location_id' => $o->location_id, 'note' => $o->number.' · '.($o->referral_mode === 'SELF' ? 'own meal' : 'guests').' · '.implode(', ', array_unique($why))]);
                 LedgerService::post('Referral commission '.$o->number.' · '.$m->name, [['code' => '6610', 'debit' => $total, 'location_id' => $o->location_id], ['code' => '2400', 'credit' => $total, 'location_id' => $o->location_id, 'user_id' => $m->id]], $o, $o->location_id);
             }
             $o->update(['commission_paid' => true]);
@@ -195,7 +250,11 @@ class MemberService
     {
         $res = ['added' => 0, 'updated' => 0, 'errors' => []];
         foreach ($rows as $i => $r) {
-            $d = ['name' => $r['name'] ?? $r['full name'] ?? $r['member name'] ?? '', 'mobile' => $r['mobile'] ?? $r['phone'] ?? $r['mobile number'] ?? $r['mobile no'] ?? $r['phone number'] ?? '',
+            // a sheet with no heading row: first column the name, second the mobile
+            if (isset($r[0]) || isset($r['_0'])) {
+                $r = ['name' => $r[0] ?? $r['_0'] ?? '', 'mobile' => $r[1] ?? $r['_1'] ?? '', 'email' => $r[2] ?? $r['_2'] ?? '', 'type' => $r[3] ?? $r['_3'] ?? ''];
+            }
+            $d = ['name' => $r['name'] ?? $r['full name'] ?? $r['member name'] ?? '', 'mobile' => $r['mobile'] ?? $r['phone'] ?? $r['mobile number'] ?? $r['mobile no'] ?? $r['phone number'] ?? $r['phone no'] ?? $r['cell'] ?? $r['contact'] ?? $r['number'] ?? '',
                 'email' => $r['email'] ?? $r['email address'] ?? '', 'type' => ($r['type'] ?? $r['member type'] ?? '') ?: $defaultType];
             if (trim($d['name'].$d['mobile']) === '') {
                 continue;
@@ -218,7 +277,7 @@ class MemberService
         $comm = StaffWalletEntry::where('user_id', $u->id)->where('type', 'COMMISSION')->where('ref_type', 'PosOrder')->whereIn('ref_id', $orders->pluck('id'))->pluck('amount', 'ref_id');
 
         return $orders->map(fn ($o) => ['id' => $o->id, 'number' => $o->number, 'branch' => $o->location?->name, 'date' => ($o->paid_at ?? $o->created_at)->format('d M Y h:i A'),
-            'total' => (float) $o->total, 'status' => $o->status, 'commission' => (float) ($comm[$o->id] ?? 0)]);
+            'total' => (float) $o->total, 'status' => $o->status, 'commission' => (float) ($comm[$o->id] ?? 0), 'mode' => $o->referral_mode ?? 'GUEST', 'discount' => (float) $o->member_discount]);
     }
 
     public static function totals(User $u): array

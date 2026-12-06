@@ -39,4 +39,28 @@
     <div class="text-xs text-slate-500 border-t pt-2">{{ __('The Super Admin can always test a demo account: My profile → Switch to another account → “Demo database”.') }}</div>
   </form>
 </div>
+<div class="grid lg:grid-cols-2 gap-4 mt-4">
+  <form method="post" action="{{ route('super.demodb.connection') }}" class="card p-5 space-y-3" x-data="{driver: @js(old('driver', $st['driver'] === 'mysql' ? 'mysql' : 'sqlite'))}">@csrf
+    <div class="text-lg font-bold">🔌 {{ __('Demo database connection') }}</div>
+    <div class="flex gap-4 text-sm">
+      <label class="flex items-center gap-2"><input type="radio" name="driver" value="sqlite" x-model="driver"> {{ __('SQLite file on this server (nothing to set up)') }}</label>
+      <label class="flex items-center gap-2"><input type="radio" name="driver" value="mysql" x-model="driver"> {{ __('Second MySQL database') }}</label>
+    </div>
+    <div x-show="driver==='mysql'" x-cloak class="grid sm:grid-cols-2 gap-2 text-sm">
+      <div><label class="lbl">{{ __('Host') }}</label><input name="host" value="{{ old('host', $st['driver'] === 'mysql' ? $st['host'] : 'localhost') }}" class="inp"></div>
+      <div><label class="lbl">{{ __('Port') }}</label><input name="port" value="{{ old('port', 3306) }}" class="inp"></div>
+      <div><label class="lbl">{{ __('Database name') }}</label><input name="database" value="{{ old('database', $st['driver'] === 'mysql' ? $st['where'] : '') }}" class="inp" placeholder="u725010217_demo"></div>
+      <div><label class="lbl">{{ __('User') }}</label><input name="username" value="{{ old('username', $st['driver'] === 'mysql' ? $st['username'] : '') }}" class="inp"></div>
+      <div class="sm:col-span-2"><label class="lbl">{{ __('Password (blank = keep the saved one)') }}</label><input type="password" name="password" class="inp" autocomplete="new-password"></div>
+      <div class="sm:col-span-2 text-xs text-slate-500">{{ __('Create the empty database and its user in the hosting panel first (Hostinger → Databases). The connection is tested before it is saved; the password is stored encrypted.') }}</div>
+    </div>
+    <button class="btn btn-dark">{{ __('Test & save') }}</button>
+  </form>
+  <div class="card p-5 space-y-2 text-sm">
+    <div class="text-lg font-bold">🏢 {{ __('Production database') }}</div>
+    <table class="t text-sm"><tr><td class="text-slate-500 w-32">{{ __('Type') }}</td><td>{{ $st['prod']['driver'] }}</td></tr><tr><td class="text-slate-500">{{ __('Host') }}</td><td class="font-mono">{{ $st['prod']['host'] ?? '—' }}</td></tr><tr><td class="text-slate-500">{{ __('Database') }}</td><td class="font-mono">{{ $st['prod']['database'] }}</td></tr></table>
+    <div class="text-xs text-slate-500">{{ __('The real data always stays here. Its connection is part of the server set-up (GitHub secrets DB_* → .env on every deploy), not of this page: the settings, users and sessions live in it, so changing it from inside would lock everybody out.') }}</div>
+    <div class="text-xs text-slate-500">{{ __('One deploy serves both: production users work in this database, demo users and the roles you send to demo work in the demo database, and every deploy updates both.') }}</div>
+  </div>
+</div>
 @endsection

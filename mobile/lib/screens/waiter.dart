@@ -86,14 +86,20 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
   final cart = <int, double>{};
   final note = TextEditingController();
   bool loading = true, busy = false;
-  Map? ref; // the member whose referral card was scanned (commission)
+  Map? ref; // the member whose card was scanned (discount + commission)
+  String refMode = 'GUEST'; // SELF = the member is eating, GUEST = their friends / family
 
   Future<void> scanRef() async {
     final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => QrScanScreen(title: t('Referral card'), hint: t('Scan the QR on the guest’s member card'))));
     if (code == null || !mounted) return;
     try {
       final m = await Api.get('/waiter/referral', {'code': code});
-      if (mounted) setState(() => ref = Map.from(m));
+      if (mounted) {
+        setState(() {
+          ref = Map.from(m);
+          refMode = 'GUEST';
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     }
@@ -113,13 +119,19 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
     });
   }
 
+  /// "discount 10% · commission 5% (all food)" for the chosen case
+  String _rates(String k) {
+    final r = Map.from(ref?[k] ?? {});
+    return '${t('discount')} ${r['discount'] ?? 0}% · ${t('commission')} ${r['commission'] ?? 0}% (${t('all food')})';
+  }
+
   double get total => cart.entries.fold(0, (s, e) => s + e.value * ((menu.firstWhere((m) => m['id'] == e.key)['price'] ?? 0) as num));
 
   Future<void> send() async {
     if (cart.isEmpty) return;
     setState(() => busy = true);
     final r = await run(context, () => Api.post('/waiter/orders', {
-          'table_id': widget.table['id'], 'note': note.text, if (ref != null) 'referral': ref!['phone'],
+          'table_id': widget.table['id'], 'note': note.text, if (ref != null) 'referral': ref!['phone'], if (ref != null) 'referral_mode': refMode,
           'lines': [for (final e in cart.entries) {'item_id': e.key, 'qty': e.value}],
         }));
     if (!mounted) return;
@@ -177,6 +189,19 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
                         if (ref != null) IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => ref = null)),
                         TextButton.icon(onPressed: scanRef, icon: const Icon(Icons.qr_code_scanner), label: Text(ref == null ? t('Scan card') : t('Change'))),
                       ]),
+                    if (ref != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: SegmentedButton<String>(
+                          segments: [
+                            ButtonSegment(value: 'SELF', label: Text('👤 ${t('Member himself')}'), tooltip: _rates('self')),
+                            ButtonSegment(value: 'GUEST', label: Text('👨‍👩‍👧 ${t('Friend / family')}'), tooltip: _rates('guest')),
+                          ],
+                          selected: {refMode},
+                          onSelectionChanged: (v) => setState(() => refMode = v.first),
+                        ),
+                      ),
+                    if (ref != null) Text(_rates(refMode == 'SELF' ? 'self' : 'guest'), style: const TextStyle(fontSize: 12, color: Colors.black54)),
                     TextField(controller: note, decoration: InputDecoration(hintText: t('Note for the kitchen (less spicy, no onion…)'), isDense: true)),
                     const SizedBox(height: 8),
                     SizedBox(

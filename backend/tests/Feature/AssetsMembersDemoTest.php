@@ -39,43 +39,73 @@ class AssetsMembersDemoTest extends GroupOpsTestCase
         $owner = User::where('phone', '01799000001')->firstOrFail();
         $this->assertSame('MEMBER', $owner->account_type);
         $this->assertStringStartsWith('M-', $owner->employee_code);
-        // 5 % on all food, 10 % on desserts
-        $this->post(route('members.rules.save'), ['rate' => ['OWNER' => ['_all' => 5, 'Dessert' => 10], 'PARTNER' => ['_all' => '']]])->assertSessionHas('ok');
+        // friends & family (GUEST): guests get 5 % off, the owner 5 % commission; desserts: no discount, 10 % commission
+        // the owner eating (SELF): 10 % off, 3 % commission; desserts: 20 % off, no commission
+        $this->post(route('members.rules.save'), ['r' => ['OWNER' => [
+            'GUEST' => ['_all' => ['d' => 5, 'c' => 5], 'Dessert' => ['d' => 0, 'c' => 10], 'Rice' => ['d' => '', 'c' => '']],
+            'SELF' => ['_all' => ['d' => 10, 'c' => 3], 'Dessert' => ['d' => 20, 'c' => '']],
+        ]]])->assertSessionHas('ok');
         $this->assertEquals(10.0, MemberService::percentFor('OWNER', 'Dessert'));
         $this->assertEquals(5.0, MemberService::percentFor('OWNER', 'Rice'));
+        $this->assertEquals(20.0, MemberService::discountFor('OWNER', 'Dessert', 'SELF'));
+        $this->assertEquals(0.0, MemberService::percentFor('OWNER', 'Dessert', 'SELF'));
+        $this->get(route('members.rules'))->assertOk()->assertSee('Friends &amp; family', false)->assertSee('name="r[OWNER][SELF][Dessert][d]" value="20"', false);
 
         $cashier = $this->u('E-2011');
         $karim = $this->u('E-2005');
         $t1 = DiningTable::where('location_id', $cashier->location_id)->where('name', 'T1')->firstOrFail();
         $this->actingAs($cashier)->post(route('pos.open'), ['opening_cash' => 500]);
-        $this->get(route('pos'))->assertOk()->assertSee('waiter (optional)')->assertSee('referral mobile')->assertSee($karim->name)->assertSee('Full screen');
-        // the cashier checks the card number (a scanned QR "SUFRA-REF:…" works too)
-        $this->getJson(route('pos.referral', ['phone' => 'SUFRA-REF:01799000001']))->assertOk()->assertJsonPath('name', 'Abdul Owner')->assertJsonPath('type', 'Owner');
+        $this->get(route('pos'))->assertOk()->assertSee('waiter (optional)')->assertSee('referral mobile')->assertSee($karim->name)->assertSee('Full screen')->assertSee('Member himself');
+        // the card's QR is just the mobile number (an older "SUFRA-REF:…" QR still works)
+        $this->getJson(route('pos.referral', ['phone' => '01799000001']))->assertOk()->assertJsonPath('name', 'Abdul Owner')->assertJsonPath('member_type', 'OWNER');
+        $this->getJson(route('pos.referral', ['phone' => 'SUFRA-REF:01799000001']))->assertOk();
         $this->getJson(route('pos.referral', ['phone' => '01799000999']))->assertNotFound();
 
         $firni = Item::where('code', 'MN-010')->firstOrFail();   // Dessert ৳90
         $biryani = Item::where('code', 'MN-001')->firstOrFail(); // Rice ৳320
-        $j = $this->postJson(route('pos.store'), ['order_type' => 'DINE_IN', 'dining_table_id' => $t1->id, 'waiter_id' => $karim->id, 'referral' => '+8801799000001',
-            'lines' => [['item_id' => $firni->id, 'qty' => 2], ['item_id' => $biryani->id, 'qty' => 1]]])->assertOk()->json('order');
+        $lines = [['item_id' => $firni->id, 'qty' => 2], ['item_id' => $biryani->id, 'qty' => 1]]; // ৳180 + ৳320
+
+        // 1) the owner's friends: the number only (friend / family is the default)
+        $j = $this->postJson(route('pos.store'), ['order_type' => 'DINE_IN', 'dining_table_id' => $t1->id, 'waiter_id' => $karim->id, 'referral' => '+8801799000001', 'lines' => $lines])->assertOk()->json('order');
         $o = PosOrder::findOrFail($j['id']);
         $this->assertSame($karim->id, $o->waiter_id);
         $this->assertSame($owner->id, $o->referral_user_id);
+        $this->assertSame('GUEST', $o->referral_mode);
         $this->assertSame($t1->id, $o->dining_table_id);
+        $this->assertEquals(16, $o->member_discount); // biryani 320 × 5 %, firni 0 %
+        $this->assertEquals(16, $o->discount);
+        $this->assertEquals(round(484 * 1.05, 2), $o->total);
         // a waiter from another branch is refused
         $this->postJson(route('pos.store'), ['order_type' => 'TAKEAWAY', 'waiter_id' => $this->u('E-3001')->id, 'lines' => [['item_id' => $firni->id, 'qty' => 1]]])->assertStatus(422);
-
         $this->postJson(route('pos.pay', $o), ['payments' => [['payment_method_id' => $this->cash(), 'amount' => 1000]]])->assertOk();
-        // commission: firni 180 × 10 % + biryani 320 × 5 % = 18 + 16
-        $this->assertEquals(34.0, WalletService::balance($owner));
+        // commission after the discount (484 / 500): firni 180 × 0.968 × 10 % + biryani 320 × 0.968 × 5 % = 17.42 + 15.49
+        $this->assertEquals(32.91, WalletService::balance($owner));
         $this->assertTrue($o->fresh()->commission_paid);
         $this->assertSame(0.0, MemberService::payCommission($o->fresh()));
-        $this->assertEquals(34.0, $this->acc('6610'));
+        $this->get(route('pos.receipt', $o))->assertOk()->assertSee('Member guest discount')->assertSee('-16.00');
 
+        // 2) the owner himself: category discounts for him (beyond the cashier's own 0 % limit), smaller commission
+        $j = $this->postJson(route('pos.store'), ['order_type' => 'TAKEAWAY', 'referral' => '01799000001', 'referral_mode' => 'SELF', 'lines' => $lines])->assertOk()->json('order');
+        $o2 = PosOrder::findOrFail($j['id']);
+        $this->assertEquals(68, $o2->member_discount); // firni 180 × 20 % + biryani 320 × 10 %
+        // switching the bill to "friend / family" and back re-prices it
+        $this->postJson(route('pos.update', $o2), ['referral' => '01799000001', 'referral_mode' => 'GUEST', 'lines' => $lines])->assertOk();
+        $this->assertEquals(16, $o2->fresh()->member_discount);
+        $this->postJson(route('pos.update', $o2), ['referral' => '01799000001', 'referral_mode' => 'SELF', 'lines' => $lines])->assertOk();
+        $o2->refresh();
+        $this->assertEquals(68, $o2->member_discount);
+        $this->assertEquals(68, $o2->discount);
+        $this->assertEquals(round(432 * 1.05, 2), $o2->total);
+        $this->postJson(route('pos.pay', $o2), ['payments' => [['payment_method_id' => $this->cash(), 'amount' => 1000]]])->assertOk();
+        // commission: desserts 0 %, biryani 320 × 0.864 × 3 % = 8.29
+        $this->assertEquals(41.20, WalletService::balance($owner));
+        $this->assertEquals(41.20, $this->acc('6610'));
+        $this->get(route('pos.receipt', $o2))->assertSee('Member discount')->assertSee('-68.00');
         // the member signs in: only their wallet + referral sales
         auth()->logout();
         $this->post('/login', ['login' => '01799000001', 'password' => '000001'])->assertRedirect('/');
         $this->get('/')->assertRedirect(route('members.mine'));
-        $this->get(route('members.mine'))->assertOk()->assertSee('My referral sales')->assertSee($o->number)->assertSee('৳34.00')->assertDontSee('POS billing')->assertDontSee('My tasks');
+        $this->get(route('members.mine'))->assertOk()->assertSee('My referral sales')->assertSee($o->number)->assertSee($o2->number)->assertSee('৳32.91')->assertSee('৳8.29')->assertSee('My guests')->assertDontSee('POS billing')->assertDontSee('My tasks');
         $this->get(route('members.index'))->assertForbidden();
     }
 
@@ -219,8 +249,14 @@ class AssetsMembersDemoTest extends GroupOpsTestCase
         $this->assertSame('VENDOR', User::where('phone', '01911000013')->value('member_type'));
         $this->assertSame('Salma Partner', User::where('phone', '01911000014')->value('name'));
         $this->get(route('members.index'))->assertOk()->assertSee('Jamal Vendor')->assertSee('Rahim Shareholder');
-        $this->get(route('members.cards', ['type' => 'OWNER']))->assertOk()->assertSee('SUFRA-REF:01711000011', false)->assertDontSee('Jamal Vendor');
+        $this->get(route('members.cards', ['type' => 'OWNER']))->assertOk()->assertSee('data-qr="01711000011"', false)->assertDontSee('Jamal Vendor');
         $this->get(route('members.template'))->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        // only name + mobile: with a heading row, and with no heading row at all
+        $this->post(route('members.import'), ['type' => 'OWNER', 'file' => UploadedFile::fake()->createWithContent('owners.csv', "Name,Mobile\nNasima Owner,01755000001\nHabib Owner,1755000002\n")])->assertSessionHas('ok');
+        $this->post(route('members.import'), ['type' => 'OWNER', 'file' => UploadedFile::fake()->createWithContent('owners2.csv', "Kamal Owner,01755000003\nJamila Owner,01755000004\n")])->assertSessionHas('ok');
+        foreach (['01755000001' => 'Nasima Owner', '01755000002' => 'Habib Owner', '01755000003' => 'Kamal Owner', '01755000004' => 'Jamila Owner'] as $ph => $nm) {
+            $this->assertSame(['name' => $nm, 'member_type' => 'OWNER', 'email' => null], User::where('phone', $ph)->first(['name', 'member_type', 'email'])->only('name', 'member_type', 'email'));
+        }
         // members are not employees
         $this->get(route('crud.index', 'users')); // (uses up the last flash message)
         $this->get(route('crud.index', 'users'))->assertOk()->assertDontSee('Rahim Shareholder')->assertSee($md->name);
@@ -229,11 +265,11 @@ class AssetsMembersDemoTest extends GroupOpsTestCase
         $j = $this->postJson('/api/login', ['login' => '01711000011', 'password' => '000011'])->assertOk()->assertJsonPath('user.account_type', 'MEMBER')->json();
         $this->assertSame('Owner', $j['user']['member_type_name']);
         $this->app['auth']->forgetGuards();
-        $this->withToken($j['token'])->getJson('/api/member')->assertOk()->assertJsonPath('card', 'SUFRA-REF:01711000011')->assertJsonPath('type', 'Owner');
+        $this->withToken($j['token'])->getJson('/api/member')->assertOk()->assertJsonPath('card', '01711000011')->assertJsonPath('type', 'Owner');
         // the waiter scans the card
         $this->app['auth']->forgetGuards();
         $this->api('E-2005');
-        $this->getJson('/api/waiter/referral?code='.urlencode('SUFRA-REF:01711000011'))->assertOk()->assertJsonPath('name', 'Rahim Shareholder');
+        $this->getJson('/api/waiter/referral?code=01711000011')->assertOk()->assertJsonPath('name', 'Rahim Shareholder')->assertJsonPath('self.discount', 0);
         $this->getJson('/api/waiter/referral?code=01700000999')->assertNotFound();
     }
 
@@ -293,5 +329,24 @@ class AssetsMembersDemoTest extends GroupOpsTestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($j['token'])->getJson('/api/me')->assertUnauthorized();
         $this->flushHeaders()->getJson('/api/branding')->assertJsonPath('demo_mode', false);
+    }
+    public function test_waiter_scans_an_owner_card_for_the_owner_himself(): void
+    {
+        $this->actingAs($this->u('SA-0001'))->post(route('members.store'), ['name' => 'Selim Owner', 'mobile' => '01766000001', 'type' => 'OWNER']);
+        $this->post(route('members.rules.save'), ['r' => ['OWNER' => ['SELF' => ['_all' => ['d' => 15, 'c' => 2]], 'GUEST' => ['_all' => ['d' => 5, 'c' => 5]]]]]);
+        $karim = $this->u('E-2005');
+        $t1 = DiningTable::where('location_id', $karim->location_id)->where('name', 'T1')->firstOrFail();
+        $t1->waiters()->sync([$karim->id]);
+        $biryani = Item::where('code', 'MN-001')->firstOrFail(); // ৳320
+        $this->api('E-2005');
+        $this->getJson('/api/waiter/referral?code=01766000001')->assertOk()->assertJsonPath('self.discount', 15)->assertJsonPath('guest.commission', 5);
+        $num = $this->postJson('/api/waiter/orders', ['table_id' => $t1->id, 'referral' => '01766000001', 'referral_mode' => 'SELF', 'lines' => [['item_id' => $biryani->id, 'qty' => 1]]])->assertOk()->json('number');
+        $o = PosOrder::where('number', $num)->firstOrFail();
+        $this->assertSame('SELF', $o->referral_mode);
+        $this->assertEquals(48, $o->member_discount); // 320 × 15 %
+        $this->assertEquals(round(272 * 1.05, 2), $o->total);
+        // more food on the same table keeps the owner's discount
+        $this->postJson('/api/waiter/orders', ['table_id' => $t1->id, 'lines' => [['item_id' => $biryani->id, 'qty' => 1]]])->assertOk();
+        $this->assertEquals(96, $o->fresh()->member_discount);
     }
 }

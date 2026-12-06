@@ -25,7 +25,7 @@
   </form>
   <form method="post" action="{{ route('members.import') }}" enctype="multipart/form-data" class="card p-4 space-y-2">@csrf
     <div class="font-semibold">⬆ {{ __('Import from Excel') }}</div>
-    <div class="text-xs text-slate-500">{{ __('First row = headings: name, mobile, email (optional), type (optional). Excel .xlsx or .csv. A number already in the system is updated, not added twice.') }} <a href="{{ route('members.template') }}" class="text-brand-700 font-semibold">{{ __('Download a sample file') }}</a></div>
+    <div class="text-xs text-slate-500">{{ __('Two columns are enough: name and mobile (a heading row is optional). Email and type columns are optional too; without a type the one chosen below is used. Excel .xlsx or .csv. A number already in the system is updated, not added twice.') }} <a href="{{ route('members.template') }}" class="text-brand-700 font-semibold">{{ __('Download a sample file') }}</a></div>
     <input type="file" name="file" accept=".xlsx,.csv" class="text-sm" required>
     <div class="flex gap-2 items-center"><span class="text-sm">{{ __('Type when the row has none') }}</span><select name="type" class="inp !w-48">@foreach($types as $k => $n)<option value="{{ $k }}">{{ $n }}</option>@endforeach</select></div>
     <button class="btn btn-dark">{{ __('Import') }}</button>

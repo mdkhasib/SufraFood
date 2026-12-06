@@ -91,13 +91,22 @@ try {
                 $kernel->call('migrate', ['--force' => true]);
                 $out['database'] = trim($kernel->output()) ?: 'up to date';
                 // the Super Admin's demo database (if it was built) gets the same new tables
-                if (class_exists(App\Support\DemoDb::class) && App\Support\DemoDb::ready()) {
+                // one deploy, two databases: the demo one is built the first time, then kept up to date like production
+                if (class_exists(App\Support\DemoDb::class) && App\Support\DemoDb::supported()) {
                     try {
-                        $kernel->call('migrate', ['--force' => true, '--database' => App\Support\DemoDb::CONN]);
-                        $out['demo_database'] = trim($kernel->output()) ?: 'up to date';
+                        if (App\Support\DemoDb::ready()) {
+                            $kernel->call('migrate', ['--force' => true, '--database' => App\Support\DemoDb::CONN]);
+                            $out['demo_database'] = trim($kernel->output()) ?: 'up to date';
+                        } else {
+                            $res = App\Support\DemoDb::build();
+                            App\Support\DemoDb::setSetting('system.demo_built', date('d M Y h:i A'));
+                            $out['demo_database'] = 'built: '.$res['users'].' people in '.$res['seconds'].' s';
+                        }
                     } catch (Throwable $e) {
                         $out['demo_database'] = 'not updated: '.$e->getMessage().' (Super Admin → Demo & production → Reset demo data)';
                     }
+                } else {
+                    $out['demo_database'] = 'not possible here (no PHP SQLite): set a MySQL demo database in Super Admin → Demo & production';
                 }
             } else {
                 $out['database'] = 'empty: import backend/database/sufra-groupops-database.sql in phpMyAdmin, then deploy again';

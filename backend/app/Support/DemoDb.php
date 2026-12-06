@@ -39,6 +39,7 @@ class DemoDb
     {
         static::$ready = null;
         static::$prod = null;
+        static::$configured = false;
     }
 
     public static function active(): bool
@@ -49,6 +50,9 @@ class DemoDb
     /** Work in the demo (true) or the production (false) database for the rest of this request. */
     public static function use(bool $demo): void
     {
+        if ($demo) {
+            static::configure();
+        }
         $target = $demo ? self::CONN : static::prod();
         if (DB::getDefaultConnection() === $target) {
             return;
@@ -56,6 +60,7 @@ class DemoDb
         DB::setDefaultConnection($target);
         Features::flush();
         LedgerService::flush();
+        \App\Services\MemberService::flush();
     }
 
     /** a setting from the production database (demo mode is switched there) */
@@ -76,9 +81,83 @@ class DemoDb
         Features::flush();
     }
 
+    protected static bool $configured = false;
+
+    /**
+     * The demo connection the Super Admin chose (Super Admin → Demo & production → Demo database connection), stored in
+     * the production database: SQLite (a file on the server, default) or a second MySQL database. Without it the
+     * server settings (.env DEMO_DB_*) are used.
+     */
+    public static function configure(bool $force = false): void
+    {
+        if (static::$configured && ! $force) {
+            return;
+        }
+        static::$configured = true;
+        $raw = static::setting('system.demo_conn');
+        $c = $raw ? json_decode((string) $raw, true) : null;
+        if (! is_array($c) || empty($c['driver'])) {
+            return;
+        }
+        $cfg = static::connectionConfig($c);
+        if ($cfg) {
+            config(['database.connections.'.self::CONN => $cfg]);
+            DB::purge(self::CONN);
+        }
+    }
+
+    /** a Laravel connection array from what the Super Admin typed */
+    public static function connectionConfig(array $c): ?array
+    {
+        if (($c['driver'] ?? '') === 'mysql') {
+            $pass = '';
+            if (! empty($c['password'])) {
+                try {
+                    $pass = \Illuminate\Support\Facades\Crypt::decryptString($c['password']);
+                } catch (\Throwable) {
+                    $pass = '';
+                }
+            }
+
+            return ['driver' => 'mysql', 'host' => $c['host'] ?? '127.0.0.1', 'port' => (string) ($c['port'] ?? '3306'), 'database' => $c['database'] ?? '',
+                'username' => $c['username'] ?? '', 'password' => $pass, 'unix_socket' => '', 'charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci',
+                'prefix' => '', 'prefix_indexes' => true, 'strict' => true, 'engine' => null];
+        }
+        if (($c['driver'] ?? '') === 'sqlite') {
+            return ['driver' => 'sqlite', 'database' => storage_path('app/demo/'.preg_replace('/[^A-Za-z0-9_.-]/', '', $c['file'] ?? 'demo.sqlite')), 'prefix' => '',
+                'foreign_key_constraints' => true, 'busy_timeout' => 5000, 'journal_mode' => 'wal', 'synchronous' => 'normal'];
+        }
+
+        return null;
+    }
+
+    /** try a connection before saving it: null = works, otherwise the error */
+    public static function testConnection(array $cfg): ?string
+    {
+        if ($cfg['driver'] === 'sqlite') {
+            return extension_loaded('pdo_sqlite') ? null : 'The PHP SQLite extension is missing on this server.';
+        }
+        config(['database.connections.demo_try' => $cfg]);
+        try {
+            DB::purge('demo_try');
+            DB::connection('demo_try')->getPdo();
+            $prod = config('database.connections.'.static::prod());
+            if (($prod['host'] ?? null) === $cfg['host'] && ($prod['database'] ?? null) === $cfg['database']) {
+                return 'That is the production database. The demo database must be a different one.';
+            }
+
+            return null;
+        } catch (\Throwable $e) {
+            return $e->getMessage();
+        } finally {
+            DB::purge('demo_try');
+        }
+    }
+
     /** Can this server hold a demo database at all? */
     public static function supported(): bool
     {
+        static::configure();
         $cfg = config('database.connections.'.self::CONN);
         if (! $cfg) {
             return false;
@@ -140,6 +219,8 @@ class DemoDb
         LedgerService::flush();
         try {
             Artisan::call('migrate:fresh', ['--database' => self::CONN, '--force' => true, '--seed' => true]);
+            // demo-only extras: assets, members + referral bills, movement trails
+            Artisan::call('db:seed', ['--database' => self::CONN, '--force' => true, '--class' => \Database\Seeders\DemoExtrasSeeder::class]);
             static::use(true);
             Features::setSetting('requisitions.warehouse_hub', 1); // same as the demo SQL file
         } finally {
@@ -212,10 +293,12 @@ class DemoDb
 
     public static function status(): array
     {
+        static::configure();
         $cfg = config('database.connections.'.self::CONN) ?? [];
         $info = ['supported' => static::supported(), 'ready' => static::ready(), 'mode' => (bool) (int) static::setting('system.demo_mode', 0),
             'driver' => $cfg['driver'] ?? '—', 'where' => ($cfg['driver'] ?? '') === 'sqlite' ? basename((string) ($cfg['database'] ?? '')) : ($cfg['database'] ?? ''),
-            'users' => 0, 'orders' => 0, 'size_mb' => null, 'built' => static::setting('system.demo_built')];
+            'users' => 0, 'orders' => 0, 'size_mb' => null, 'built' => static::setting('system.demo_built'),
+            'host' => $cfg['host'] ?? null, 'username' => $cfg['username'] ?? null, 'prod' => ['driver' => config('database.connections.'.static::prod().'.driver'), 'host' => config('database.connections.'.static::prod().'.host'), 'database' => config('database.connections.'.static::prod().'.database')]];
         if ($info['ready']) {
             try {
                 $info['users'] = DB::connection(self::CONN)->table('users')->count();

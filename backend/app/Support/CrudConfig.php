@@ -47,7 +47,7 @@ class CrudConfig
                 'fields' => fn () => [
                     'code' => ['Code', 'text', 'required'], 'name' => ['Name', 'text', 'required'], 'name_bn' => ['Name (বাংলা)', 'text'],
                     'type' => ['Type', 'select', ['BRANCH' => 'Restaurant branch', 'CENTRAL_KITCHEN' => 'Central kitchen', 'WAREHOUSE' => 'Warehouse', 'CATERING' => 'Catering', 'OFFICE' => 'Office']],
-                    'address' => ['Area / address (printed on bills)', 'text'], 'phone' => ['Branch phone (printed on bills)', 'text'], 'lat' => ['GPS latitude', 'number'], 'lng' => ['GPS longitude', 'number'], 'radius_m' => ['Check-in radius (m)', 'number'],
+                    'address' => ['Area / address (printed on bills)', 'text'], 'phone' => ['Branch phone (printed on bills)', 'text'], 'lat' => ['GPS latitude', 'number'], 'lng' => ['GPS longitude', 'number'], 'radius_m' => ['Zone radius (m): check-in + tracking', 'number'], 'floor_radius_m' => ['Waiters / floor staff zone (m) — 150 ft = 46', 'number'], 'away_minutes' => ['Tell the supervisor after (minutes outside)', 'number'],
                     'manager_id' => ['Location head', 'select', User::where('is_super_admin', false)->where('account_type', 'STAFF')->orderBy('name')->pluck('name', 'id')->all()], 'active' => ['Active', 'bool'],
                 ],
             ],

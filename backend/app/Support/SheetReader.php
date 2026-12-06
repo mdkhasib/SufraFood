@@ -13,6 +13,10 @@ class SheetReader
         if (! $rows) {
             return [];
         }
+        // no heading row (the first row already has a mobile number): plain columns 0, 1, 2…
+        if (collect($rows[0])->contains(fn ($v) => strlen(preg_replace('/\D/', '', (string) $v)) >= 10)) {
+            return array_map(fn ($r) => array_values(array_map(fn ($v) => trim((string) $v), $r)), $rows);
+        }
         $head = array_map(fn ($h) => strtolower(trim(preg_replace('/[^a-zA-Z0-9]+/', ' ', (string) $h))), array_shift($rows));
         $out = [];
         foreach ($rows as $r) {

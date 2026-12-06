@@ -69,6 +69,7 @@ class Menu
             'People & HR' => [
                 ['Team attendance', 'attendance.team', 'users', $p('attendance.team_view')],
                 ['Face attendance', 'faces.index', 'eye', $p('attendance.team_view') && \App\Support\AttendanceRules::faceOn()],
+                ['Live tracking', 'tracking', 'map', $p('attendance.team_view') && \App\Services\TrackingService::on() && ($u->isGroupWide() || $u->location?->type === 'BRANCH')],
                 ['Attendance report', 'attendance.report', 'calendar', $p('attendance.team_view', 'attendance.manage')],
                 ['Roster', 'roster', 'grid', $p('shifts.manage')],
                 ['Proxy check-in', 'proxy', 'link', $p('attendance.proxy_grant')],

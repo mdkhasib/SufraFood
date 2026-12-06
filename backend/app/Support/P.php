@@ -47,6 +47,7 @@ class P
             'attendance_method' => \App\Support\AttendanceRules::method($u), 'face_on' => \App\Support\AttendanceRules::faceOn(), 'face_status' => $u->face_status,
             'wallet_on' => \App\Services\WalletService::on() || $u->member_type, 'wallet_balance' => \App\Services\WalletService::balance($u),
             'account_type' => $u->account_type, 'member_type' => $u->member_type, 'member_type_name' => \App\Services\MemberService::typeName($u->member_type), 'referral_on' => \App\Services\MemberService::on(),
+            'tracking' => \App\Services\TrackingService::shouldTrack($u), 'track_every' => \App\Services\TrackingService::intervalMinutes(),
         ];
     }
 

@@ -37,6 +37,30 @@ class DemoDbController extends Controller
         return back()->with('ok', $on ? __('Demo mode is ON.') : __('Demo mode is OFF: everybody works in the production database.'));
     }
 
+    /** the demo database connection: SQLite file on this server, or a second MySQL database (tested before it is saved) */
+    public function connection(Request $r)
+    {
+        abort_if(DemoDb::active(), 403);
+        $driver = $r->input('driver') === 'mysql' ? 'mysql' : 'sqlite';
+        $old = json_decode((string) DemoDb::setting('system.demo_conn'), true) ?: [];
+        if ($driver === 'mysql') {
+            $d = $r->validate(['host' => 'required|string|max:190', 'port' => 'nullable|integer', 'database' => 'required|string|max:64', 'username' => 'required|string|max:64', 'password' => 'nullable|string|max:190']);
+            $c = ['driver' => 'mysql', 'host' => $d['host'], 'port' => (string) ($d['port'] ?? 3306), 'database' => $d['database'], 'username' => $d['username'],
+                // a blank password keeps the saved one
+                'password' => filled($d['password'] ?? null) ? \Illuminate\Support\Facades\Crypt::encryptString($d['password']) : ($old['password'] ?? '')];
+        } else {
+            $c = ['driver' => 'sqlite', 'file' => 'demo.sqlite'];
+        }
+        if ($err = DemoDb::testConnection(DemoDb::connectionConfig($c))) {
+            return back()->withInput($r->except('password'))->with('error', __('Cannot use this demo database').': '.\Illuminate\Support\Str::limit($err, 300));
+        }
+        DemoDb::setSetting('system.demo_conn', json_encode($c));
+        DemoDb::reset();
+        Audit::log('system.demo_connection', null, null, ['driver' => $driver, 'host' => $c['host'] ?? null, 'database' => $c['database'] ?? null]);
+
+        return back()->with('ok', __('Demo database connection saved. Press “Build the demo database” if it is empty.'));
+    }
+
     public function build(Request $r)
     {
         abort_if(DemoDb::active(), 403);

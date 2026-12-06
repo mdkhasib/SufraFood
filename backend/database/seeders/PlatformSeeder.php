@@ -83,12 +83,12 @@ class PlatformSeeder extends Seeder
             ['WH', 'Central Warehouse', 'কেন্দ্রীয় গুদাম', 'WAREHOUSE', 'Tejgaon I/A', 23.7600, 90.3990, 120],
             ['CK', 'Central Kitchen', 'কেন্দ্রীয় রান্নাঘর', 'CENTRAL_KITCHEN', 'Tejgaon I/A', 23.7612, 90.4004, 100],
             ['CAT', 'Sufra Catering', 'সুফরা ক্যাটারিং', 'CATERING', 'Mohakhali', 23.7780, 90.4050, 80],
-            ['BR-GUL', 'Sufra Gulshan', 'সুফরা গুলশান', 'BRANCH', 'Gulshan-2', 23.7940, 90.4143, 60],
-            ['BR-DHN', 'Sufra Dhanmondi', 'সুফরা ধানমন্ডি', 'BRANCH', 'Dhanmondi 27', 23.7550, 90.3760, 60],
-            ['BR-UTT', 'Sufra Uttara', 'সুফরা উত্তরা', 'BRANCH', 'Uttara Sec-7', 23.8690, 90.3980, 60],
-            ['BR-MIR', 'Sufra Mirpur', 'সুফরা মিরপুর', 'BRANCH', 'Mirpur-10', 23.8070, 90.3685, 60],
-            ['BR-BAN', 'Sufra Banani', 'সুফরা বনানী', 'BRANCH', 'Banani-11', 23.7937, 90.4066, 60],
-            ['BR-BAS', 'Sufra Bashundhara', 'সুফরা বসুন্ধরা', 'BRANCH', 'Bashundhara R/A', 23.8150, 90.4270, 60],
+            ['BR-GUL', 'Sufra Gulshan', 'সুফরা গুলশান', 'BRANCH', 'Gulshan-2', 23.7940, 90.4143, 100],
+            ['BR-DHN', 'Sufra Dhanmondi', 'সুফরা ধানমন্ডি', 'BRANCH', 'Dhanmondi 27', 23.7550, 90.3760, 100],
+            ['BR-UTT', 'Sufra Uttara', 'সুফরা উত্তরা', 'BRANCH', 'Uttara Sec-7', 23.8690, 90.3980, 100],
+            ['BR-MIR', 'Sufra Mirpur', 'সুফরা মিরপুর', 'BRANCH', 'Mirpur-10', 23.8070, 90.3685, 100],
+            ['BR-BAN', 'Sufra Banani', 'সুফরা বনানী', 'BRANCH', 'Banani-11', 23.7937, 90.4066, 100],
+            ['BR-BAS', 'Sufra Bashundhara', 'সুফরা বসুন্ধরা', 'BRANCH', 'Bashundhara R/A', 23.8150, 90.4270, 100],
         ];
         foreach ($locs as $i => [$code, $name, $bn, $type, $addr, $lat, $lng, $rad]) {
             self::$loc[$code] = Location::create(['code' => $code, 'name' => $name, 'name_bn' => $bn, 'type' => $type, 'address' => $addr, 'phone' => $type === 'BRANCH' ? sprintf('01800-0000%02d', $i) : null, 'lat' => $lat, 'lng' => $lng, 'radius_m' => $rad]);

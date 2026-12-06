@@ -29,10 +29,11 @@ class AccountSwitch
     }
 
     /** key accounts first, then everybody else (search by name, ID, mobile, role or branch) */
-    public static function accounts(string $q = '', int $limit = 300): Collection
+    public static function accounts(string $q = '', int $limit = 300, ?string $role = null): Collection
     {
         $q = trim($q);
         $list = User::with('role', 'location')->where('status', 'ACTIVE')->where('is_super_admin', false)
+            ->when($role === 'MEMBER', fn ($w) => $w->where('account_type', 'MEMBER'), fn ($w) => $w->when($role, fn ($x) => $x->whereHas('role', fn ($y) => $y->where('key', $role))))
             ->when($q !== '', fn ($w) => $w->where(fn ($w) => $w->where('name', 'like', "%$q%")->orWhere('employee_code', 'like', "%$q%")->orWhere('phone', 'like', "%$q%")
                 ->orWhereHas('role', fn ($x) => $x->where('name', 'like', "%$q%"))->orWhereHas('location', fn ($x) => $x->where('name', 'like', "%$q%"))))
             ->orderBy('location_id')->orderBy('employee_code')->limit($limit)->get();

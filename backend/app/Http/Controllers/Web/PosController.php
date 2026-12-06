@@ -35,6 +35,7 @@ class PosController extends Controller
         // waiters the cashier can put on a bill (table waiters first)
         $waiters = $shift ? \App\Services\TableWaiterService::candidates($shift->location_id)->map(fn ($w) => ['id' => $w->id, 'name' => $w->name])->values() : collect();
         $cfg['referral'] = \App\Services\MemberService::on();
+        $cfg['member_rates'] = $cfg['referral'] ? \App\Services\MemberService::ratesForPos() : [];
 
         return view('pos.index', compact('shift', 'menu', 'tables', 'methods', 'open', 'cfg', 'branches', 'deliveriesOpen', 'waiters'));
     }
@@ -89,7 +90,7 @@ class PosController extends Controller
 
     public function store(Request $r)
     {
-        $o = PosService::createOrder($r->user(), $r->only('order_type', 'dining_table_id', 'customer_phone', 'customer_name', 'delivery_address', 'delivery_area', 'delivery_note', 'discount', 'lines', 'waiter_id', 'referral'));
+        $o = PosService::createOrder($r->user(), $r->only('order_type', 'dining_table_id', 'customer_phone', 'customer_name', 'delivery_address', 'delivery_area', 'delivery_note', 'discount', 'lines', 'waiter_id', 'referral', 'referral_mode'));
 
         return response()->json(['message' => 'Order '.$o->number.' sent to kitchen', 'order' => $o->load('table', 'waiter', 'referrer')]);
     }
@@ -97,7 +98,7 @@ class PosController extends Controller
     /** the cashier changes an open bill (a waiter's order before the KOT, more food, type, table, waiter, referral) */
     public function update(Request $r, PosOrder $order)
     {
-        $o = PosService::updateOrder($order, $r->user(), $r->only('order_type', 'dining_table_id', 'customer_phone', 'customer_name', 'delivery_address', 'delivery_area', 'delivery_note', 'discount', 'lines', 'waiter_id', 'referral'));
+        $o = PosService::updateOrder($order, $r->user(), $r->only('order_type', 'dining_table_id', 'customer_phone', 'customer_name', 'delivery_address', 'delivery_area', 'delivery_note', 'discount', 'lines', 'waiter_id', 'referral', 'referral_mode'));
         $msg = 'Bill '.$o->number.' updated';
         if ($r->boolean('send_kot') && ! $o->kot_sent) {
             $o = \App\Services\WaiterOrderService::sendKot($o, $r->user())->load('waiter', 'referrer');

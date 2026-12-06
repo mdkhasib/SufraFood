@@ -44,7 +44,7 @@
       <a href="{{ route('profile', ['db' => 'demo']) }}" class="px-3 py-1.5 {{ $switchDb === 'demo' ? 'bg-fuchsia-600 text-white' : 'bg-white' }}">🧪 {{ __('Demo database') }}</a>
     </div>
     @endif
-    <form class="ml-auto flex gap-2"><input type="hidden" name="db" value="{{ $switchDb }}"><input name="q" value="{{ request('q') }}" class="inp !w-64" placeholder="{{ __('name, ID, role or branch…') }}"><button class="btn btn-light">{{ __('Search') }}</button></form>
+    <form class="ml-auto flex gap-2"><input type="hidden" name="db" value="{{ $switchDb }}"><select name="role" class="inp !w-48" onchange="this.form.submit()"><option value="">{{ __('Any role') }}</option>@foreach($roles as $rl)<option value="{{ $rl->key }}" @selected(request('role') === $rl->key)>{{ $rl->name }}</option>@endforeach<option value="MEMBER" @selected(request('role') === 'MEMBER')>{{ __('Members / owners') }}</option></select><input name="q" value="{{ request('q') }}" class="inp !w-64" placeholder="{{ __('name, ID, role or branch…') }}"><button class="btn btn-light">{{ __('Search') }}</button></form>
   </div>
   <div class="overflow-x-auto max-h-[480px]"><table class="t">
     <tr><th>ID</th><th>{{ __('Name') }}</th><th>{{ __('Role') }}</th><th>{{ __('Location') }}</th><th></th></tr>

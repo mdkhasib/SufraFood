@@ -48,7 +48,7 @@ class MemberController extends Controller
         }
         $rows = SheetReader::read($f->getRealPath(), $f->getClientOriginalName());
         if (! $rows) {
-            return back()->with('error', 'The file has no rows. The first row must be the headings: name, mobile, email, type.');
+            return back()->with('error', 'The file has no rows. Put the name in the first column and the mobile number in the second.');
         }
         $res = MemberService::import($rows, (string) $r->type, $r->user());
         Audit::log('members.import', null, null, ['added' => $res['added'], 'updated' => $res['updated'], 'errors' => count($res['errors'])]);
@@ -59,7 +59,7 @@ class MemberController extends Controller
     /** a ready-to-fill Excel-friendly CSV */
     public function template()
     {
-        $csv = "\xEF\xBB\xBFname,mobile,email,type\nAbdul Karim,01711000001,karim@example.com,OWNER\nRahima Begum,01811000002,,PARTNER\n";
+        $csv = "\xEF\xBB\xBFname,mobile\nAbdul Karim,01711000001\nRahima Begum,01811000002\n";
 
         return response($csv, 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename=members-template.csv']);
     }
@@ -96,29 +96,39 @@ class MemberController extends Controller
         return view('members.rules', ['types' => MemberService::types(), 'cats' => $cats, 'rules' => CommissionRule::all()]);
     }
 
-    /** rate[TYPE][''] = all food %, rate[TYPE][category] = that category's % (empty = use the all-food rate) */
+    /**
+     * r[TYPE][SELF|GUEST][_all|category][d] = discount %, [c] = commission %.
+     * Both empty = that category uses the all-food rate of the same row group.
+     */
     public function saveRules(Request $r)
     {
         $n = 0;
-        foreach ((array) $r->input('rate', []) as $type => $cats) {
+        foreach ((array) $r->input('r', []) as $type => $modes) {
             if (! isset(MemberService::types()[$type])) {
                 continue;
             }
-            foreach ((array) $cats as $cat => $pct) {
-                $cat = $cat === '_all' ? null : (string) $cat;
-                $q = CommissionRule::where('member_type', $type)->where('category', $cat);
-                if ($pct === null || trim((string) $pct) === '') {
-                    $n += $q->delete();
+            foreach ((array) $modes as $mode => $cats) {
+                $mode = MemberService::mode($mode);
+                foreach ((array) $cats as $cat => $v) {
+                    $cat = $cat === '_all' ? null : (string) $cat;
+                    $d = trim((string) ($v['d'] ?? ''));
+                    $c = trim((string) ($v['c'] ?? ''));
+                    $q = CommissionRule::where('member_type', $type)->where('category', $cat)->where('applies_to', $mode);
+                    if ($d === '' && $c === '') {
+                        $q->delete();
 
-                    continue;
+                        continue;
+                    }
+                    CommissionRule::updateOrCreate(['member_type' => $type, 'category' => $cat, 'applies_to' => $mode],
+                        ['discount_percent' => max(0, min(100, (float) $d)), 'percent' => max(0, min(100, (float) $c)), 'active' => true]);
+                    $n++;
                 }
-                CommissionRule::updateOrCreate(['member_type' => $type, 'category' => $cat], ['percent' => max(0, min(100, (float) $pct)), 'active' => true]);
-                $n++;
             }
         }
+        MemberService::flush();
         Audit::log('members.rules', null, null, ['rates' => $n]);
 
-        return back()->with('ok', 'Commission rates saved.');
+        return back()->with('ok', 'Discount & commission rates saved.');
     }
 
     /** the member's own page (also for staff who are members) */
@@ -136,7 +146,7 @@ class MemberController extends Controller
     {
         $m = MemberService::referrer((string) $r->input('phone'));
 
-        return $m ? ['ok' => true, 'id' => $m->id, 'name' => $m->name, 'phone' => $m->phone, 'type' => MemberService::typeName($m->member_type)]
+        return $m ? ['ok' => true, 'id' => $m->id, 'name' => $m->name, 'phone' => $m->phone, 'type' => MemberService::typeName($m->member_type), 'member_type' => $m->member_type]
             : response()->json(['ok' => false, 'message' => 'No member with this number.'], 404);
     }
 }

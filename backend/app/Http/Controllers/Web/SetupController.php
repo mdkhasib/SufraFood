@@ -105,6 +105,9 @@ class SetupController extends Controller
             'tasks.max_reminders' => ['Max automatic reminders per task', 'number'],
         ],
         'Attendance' => [
+            'tracking.enabled' => ['On-duty tracking: the app shares its position while checked in; supervisors are told when someone stays outside the branch zone', 'bool'],
+            'tracking.interval_minutes' => ['Tracking: send the position every (minutes)', 'number'],
+            'tracking.floor_match' => ['Tracking: waiters / floor staff are roles or positions containing (comma separated)', 'text'],
             'attendance.grace_minutes' => ['Late grace minutes', 'number'],
             'attendance.no_show_minutes' => ['Tell the branch manager when someone has not come (minutes after shift start)', 'number'],
             'attendance.boss_alert' => ['If the branch manager has not come, tell their boss', 'bool'],

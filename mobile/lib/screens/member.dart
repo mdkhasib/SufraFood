@@ -73,7 +73,7 @@ class MemberScreen extends StatelessWidget {
                 ListTile(
                   dense: true,
                   title: Text('${s['number']} · ${s['branch'] ?? ''}'),
-                  subtitle: Text('${s['date']} · ${t('bill')} ${tk(s['total'])}'),
+                  subtitle: Text('${s['mode'] == 'SELF' ? '👤 ${t('Me')}' : '👨‍👩‍👧 ${t('My guests')}'} · ${s['date']} · ${t('bill')} ${tk(s['total'])}'),
                   trailing: Text(s['status'] == 'PAID' ? tk(s['commission']) : t('when paid'), style: TextStyle(fontWeight: FontWeight.w800, color: s['status'] == 'PAID' ? Colors.green.shade800 : Colors.black45)),
                 ),
             ]),

@@ -197,6 +197,9 @@ return [
         'referral.enabled' => 1, // commission to the referral member (owner, partner, vendor, premium) of a POS bill
         'members.types' => 'OWNER:Owner,PARTNER:Partner,VENDOR:Vendor,PREMIUM:Premium member',
         'members.password' => 'LAST6', // first password of imported members: LAST6 = last 6 digits of the mobile number
+        'tracking.enabled' => 1,
+        'tracking.interval_minutes' => 2,
+        'tracking.floor_match' => 'waiter,floor',
         'assets.auto_depreciate' => 1, // run last month's depreciation on the 1st of every month
         'system.demo_mode' => 0, // read from the production database only
         'system.demo_roles' => '',

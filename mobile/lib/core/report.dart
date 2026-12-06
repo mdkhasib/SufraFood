@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'api.dart';
 
-const appVersion = '1.3.0';
+const appVersion = '1.4.0';
 
 /// Sends an error the app met on this phone to the server (Super Admin → App errors), so problems with the camera,
 /// face scan or QR scan can be seen and fixed. Never throws.

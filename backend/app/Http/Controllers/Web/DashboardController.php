@@ -64,11 +64,12 @@ class DashboardController extends Controller
         $switch = collect();
         if ($u->is_super_admin && ! \App\Support\DemoDb::active()) {
             \App\Support\DemoDb::use($switchDb === 'demo');
-            $switch = \App\Services\AccountSwitch::accounts((string) $r->input('q'))->each(fn ($a) => $a->setRelation('role', $a->role)->setRelation('location', $a->location));
+            $roles = \App\Models\Role::orderBy('name')->get(['key', 'name']);
+            $switch = \App\Services\AccountSwitch::accounts((string) $r->input('q'), 300, $r->input('role') ?: null)->each(fn ($a) => $a->setRelation('role', $a->role)->setRelation('location', $a->location));
             \App\Support\DemoDb::use(false);
         }
 
-        return view('profile', compact('u', 'switch', 'switchDb'));
+        return view('profile', compact('u', 'switch', 'switchDb') + ['roles' => $roles ?? collect()]);
     }
 
     public function password(Request $r)
