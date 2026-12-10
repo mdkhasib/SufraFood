@@ -294,20 +294,7 @@ class PosService
             if ($change > 0.009) {
                 throw new BizException('Only cash can be overpaid.');
             }
-            $cogs = 0;
-            if (Features::enabled('pos.recipe_deduction', $o->location_id)) {
-                foreach ($o->lines()->with('item.recipe.lines.item')->get() as $l) {
-                    $recipe = $l->item->recipe;
-                    if (! $recipe) {
-                        continue;
-                    }
-                    foreach ($recipe->lines as $rl) {
-                        $q = round($rl->qty * $l->qty / max(0.001, $recipe->yield_qty), 4);
-                        StockService::move($o->location_id, $rl->item_id, -$q, 'SALE', $o, null, $o->number);
-                        $cogs += $q * $rl->item->last_price;
-                    }
-                }
-            }
+            $cogs = static::useStock($o, 'SALE');
             $loc = $o->location_id;
             $lines = array_merge($moneyLines, [
                 ['code' => '4000', 'credit' => round($o->subtotal - $o->discount, 2), 'location_id' => $loc],
@@ -328,8 +315,35 @@ class PosService
         return $o->fresh('lines.item', 'payments.paymentMethod');
     }
 
+    /** Take the recipe's raw materials out of the branch stock; returns their cost. */
+    public static function useStock(PosOrder $o, string $type): float
+    {
+        $cost = 0;
+        if (Features::enabled('pos.recipe_deduction', $o->location_id)) {
+            foreach ($o->lines()->with('item.recipe.lines.item')->get() as $l) {
+                $recipe = $l->item->recipe;
+                if (! $recipe) {
+                    continue;
+                }
+                foreach ($recipe->lines as $rl) {
+                    $q = round($rl->qty * $l->qty / max(0.001, $recipe->yield_qty), 3);
+                    if ($q < 0.001) {
+                        continue;
+                    }
+                    StockService::move($o->location_id, $rl->item_id, -$q, $type, $o, null, $o->number);
+                    $cost += $q * $rl->item->last_price;
+                }
+            }
+        }
+
+        return round($cost, 2);
+    }
+
     public static function void(PosOrder $o, User $u, string $reason): PosOrder
     {
+        if ($o->status === 'STAFF') {
+            return StaffMealService::cancel($o, $u, $reason);
+        }
         if (! $u->hasPerm('pos.void')) {
             throw new BizException('Only a manager can void orders.');
         }
@@ -376,7 +390,11 @@ class PosService
         $byMethod = PosPayment::whereIn('pos_order_id', $orders->pluck('id'))->with('paymentMethod')->get()
             ->groupBy(fn ($p) => $p->paymentMethod->name)->map(fn ($g) => round($g->sum('amount'), 2));
 
+        $staff = PosOrder::where('location_id', $locationId)->where('status', 'STAFF')->whereDate('created_at', $date)->get();
+
         return [
+            // staff meals are shown beside the sales, never inside them
+            'staff_meals' => $staff->count(), 'staff_value' => round($staff->sum('subtotal'), 2),
             'orders' => $orders->count(), 'by_type' => $orders->countBy('order_type')->all(),
             'gross' => round($orders->sum('subtotal'), 2), 'discount' => round($orders->sum('discount'), 2),
             'service_charge' => round($orders->sum('service_charge'), 2), 'vat' => round($orders->sum('vat'), 2),

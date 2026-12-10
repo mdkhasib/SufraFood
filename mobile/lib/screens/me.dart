@@ -52,6 +52,8 @@ class MeScreen extends StatelessWidget {
           ListTile(leading: Icon(tb.icon), title: Text(t(tb.label)), trailing: const Icon(Icons.chevron_right), onTap: () => open(tb.page())),
         if (extraTabs.isNotEmpty) const Divider(),
         ListTile(leading: const Icon(Icons.notifications_outlined), title: Text(t('Notifications')), onTap: () => open(const NotificationsScreen())),
+        if (me['meal']?['on'] == true)
+          ListTile(leading: const Icon(Icons.restaurant), title: Text(t('Today’s food allowance')), subtitle: Text(t('See what you ate today')), trailing: const Icon(Icons.chevron_right), onTap: () => open(const WalletScreen())),
         if (me['wallet_on'] == true || ((me['wallet_balance'] ?? 0) as num) > 0)
           ListTile(leading: const Icon(Icons.account_balance_wallet_outlined), title: Text(t('My wallet')), trailing: Text('৳${((me['wallet_balance'] ?? 0) as num).toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800)), onTap: () => open(const WalletScreen())),
         if (s.canAny(['shifts.swap', 'shifts.manage'])) ListTile(leading: const Icon(Icons.swap_horiz), title: Text(t('Shift swaps')), onTap: () => open(const ShiftSwapScreen())),

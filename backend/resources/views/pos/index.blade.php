@@ -30,7 +30,10 @@
     @endif
     @if($cfg['qr'])
     <div class="rounded-xl border border-purple-200 bg-purple-50 p-2.5 mb-3 text-sm" x-show="qrCalls.length || qrOrders.length" x-cloak @click.once="sound=true">
-      <div class="font-semibold text-purple-900 mb-1">📱 {{ __('Tables') }} <span class="text-xs font-normal text-purple-700" x-show="!sound">· {{ __('tap here to turn the sound on') }}</span></div>
+      <button type="button" class="w-full flex items-center gap-2 font-semibold text-purple-900 mb-1" @click="toggle('tables')" :aria-expanded="!min.tables">
+        <span x-text="min.tables ? '▸' : '▾'"></span><span>📱 {{ __('Tables') }}</span><span class="badge bg-purple-200 text-purple-900" x-text="qrCalls.length+qrOrders.length"></span>
+        <span class="text-xs font-normal text-purple-700" x-show="!sound">· {{ __('tap here to turn the sound on') }}</span></button>
+      <div x-show="!min.tables">
       <template x-for="c in qrCalls" :key="'c'+c.id"><div class="flex items-center gap-2 py-1 border-b border-purple-100">
         <b class="w-12" x-text="c.table"></b><span class="flex-1" x-text="c.label+(c.note ? ' · '+c.note : '')+' · '+c.mins+' min'"></span>
         <button x-show="c.status==='OPEN'" class="btn btn-primary btn-sm" @click="qrAnswer(c,'coming')">🏃 {{ __('Coming') }}</button>
@@ -39,6 +42,7 @@
       <template x-for="o in qrOrders" :key="'o'+o.id"><div class="flex items-center gap-2 py-1">
         <b class="w-12" x-text="o.table"></b><span class="flex-1 truncate" x-text="o.items.map(i=>i.qty+'× '+i.name).join(', ')"></span><b x-text="'৳'+Math.round(o.total)"></b>
         <button class="btn btn-light btn-sm" @click="load(o.order)">{{ __('Open bill') }}</button></div></template>
+      </div>
     </div>
     @endif
     <div class="flex flex-wrap gap-2 mb-3">
@@ -55,9 +59,21 @@
           <div class="text-brand-700 font-bold mt-1" x-text="'৳'+(+m.sale_price).toFixed(0)"></div></div></button>
       </template>
     </div>
-    <div class="card p-3 mt-4" x-show="serverOpen.length || myOpen().length"><div class="font-semibold text-sm mb-2">Open orders (sent to kitchen, not paid)</div>
-      <template x-for="o in serverOpen" :key="'s'+o.id"><button class="btn btn-sm mr-1 mb-1" :class="o.kot_sent===false ? 'bg-purple-100 text-purple-900 ring-2 ring-purple-400' : 'btn-light'" @click="load(o)" x-text="(o.kot_sent===false ? '🧑‍🍳 KOT? ' : '')+(o.pay_claim_method ? '📲 ' : '')+o.number+' · '+(o.table ? o.table.name : o.order_type)+' · ৳'+Math.round(o.total)+(o.pay_claim_method ? ' · paid '+o.pay_claim_method : '')"></button></template>
-      <template x-for="o in myOpen()" :key="o.lid"><button class="btn btn-sm mr-1 mb-1 bg-amber-100 text-amber-900" @click="loadLocal(o)" x-text="'📴 '+o.ref+' · '+(o.table_name || o.order_type)+' · ৳'+Math.round(o.total)"></button></template>
+    <div class="card p-3 mt-4" x-show="waiterList().length" x-cloak>
+      <button type="button" class="w-full flex items-center gap-2 font-semibold text-sm" @click="toggle('waiter')" :aria-expanded="!min.waiter">
+        <span x-text="min.waiter ? '▸' : '▾'"></span><span>🧑‍🍳 {{ __('Waiter orders') }}</span><span class="badge bg-purple-100 text-purple-900" x-text="waiterList().length"></span>
+        <span class="badge bg-purple-600 text-white" x-show="waiting()" x-text="waiting()+' {{ __('need KOT') }}'"></span></button>
+      <div x-show="!min.waiter" class="mt-2">
+        <template x-for="o in waiterList()" :key="'w'+o.id"><button class="btn btn-sm mr-1 mb-1" :class="o.kot_sent===false ? 'bg-purple-100 text-purple-900 ring-2 ring-purple-400' : 'btn-light'" @click="load(o)" x-text="orderLabel(o)"></button></template>
+      </div>
+    </div>
+    <div class="card p-3 mt-4" x-show="kitchenList().length || myOpen().length" x-cloak>
+      <button type="button" class="w-full flex items-center gap-2 font-semibold text-sm" @click="toggle('kitchen')" :aria-expanded="!min.kitchen">
+        <span x-text="min.kitchen ? '▸' : '▾'"></span><span>🍳 {{ __('Kitchen orders (not paid)') }}</span><span class="badge bg-slate-100 text-slate-700" x-text="kitchenList().length+myOpen().length"></span></button>
+      <div x-show="!min.kitchen" class="mt-2">
+        <template x-for="o in kitchenList()" :key="'s'+o.id"><button class="btn btn-sm mr-1 mb-1" :class="o.kot_sent===false ? 'bg-purple-100 text-purple-900 ring-2 ring-purple-400' : 'btn-light'" @click="load(o)" x-text="orderLabel(o)"></button></template>
+        <template x-for="o in myOpen()" :key="o.lid"><button class="btn btn-sm mr-1 mb-1 bg-amber-100 text-amber-900" @click="loadLocal(o)" x-text="'📴 '+o.ref+' · '+(o.table_name || o.order_type)+' · ৳'+Math.round(o.total)"></button></template>
+      </div>
     </div>
   </div>
   <div class="lg:col-span-2">
@@ -66,18 +82,25 @@
         <div class="text-xs text-slate-500">{{ $shift->location->name }} · shift since {{ $shift->opened_at->format('h:i A') }}</div></div>
       <div class="flex gap-1 mb-2 text-xs">
         <template x-for="t in ['DINE_IN','TAKEAWAY','DELIVERY']"><button class="btn btn-sm" :class="type===t ? 'btn-dark' : 'btn-light'" @click="type=t" :disabled="locked()" x-text="t.replace('_',' ')"></button></template>
+        <button x-show="cfg.staff_meal" type="button" class="btn btn-sm" :class="type==='STAFF' ? 'bg-amber-600 text-white' : 'btn-light'" @click="type='STAFF'" :disabled="!!orderId">🍽 {{ __('STAFF MEAL') }}</button>
         <select x-show="type==='DINE_IN'" x-model="table" class="inp !py-1 !w-24" :disabled="locked()"><option value="">table</option>@foreach($tables as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select>
       </div>
-      <div class="flex flex-wrap gap-1 mb-2">
+      <div x-show="type==='STAFF'" x-cloak class="rounded-lg bg-amber-50 border border-amber-300 p-2 mb-2 space-y-1">
+        <select x-model="staffId" class="inp !py-1"><option value="">👤 {{ __('who is eating? (staff of this branch)') }}</option>
+          <template x-for="p in cfg.staff" :key="p.id"><option :value="p.id" x-text="p.name+' · ৳'+Math.max(0,p.allowance-p.used)+' {{ __('left today') }}'"></option></template></select>
+        <template x-if="staff()"><div class="text-xs">{{ __('Allowance') }} ৳<span x-text="staff()?.allowance"></span> · {{ __('eaten today') }} ৳<span x-text="staff()?.used"></span> · <b>{{ __('left') }} ৳<span x-text="staffLeft()"></span></b></div></template>
+        <div class="text-[11px] text-amber-800">{{ __('Not a sale: no money is taken. The kitchen gets a ticket and the stock is used.') }}</div>
+      </div>
+      <div class="flex flex-wrap gap-1 mb-2" x-show="type!=='STAFF'">
         <select x-model="waiter" class="inp !py-1 flex-1 min-w-[9rem]" :disabled="locked()" title="{{ __('Waiter (optional): gets the serve task and the profit share') }}"><option value="">🧑‍🍳 {{ __('waiter (optional)') }}</option>@foreach($waiters as $w)<option value="{{ $w['id'] }}">{{ $w['name'] }}</option>@endforeach</select>
         <template x-if="cfg.referral"><div class="flex-1 min-w-[11rem] relative"><input x-model="ref" @input="refOk=false; if(!ref){ refName=''; refType=''; refErr='' }" @change="refLookup()" @keydown.enter.prevent="refLookup()" class="inp !py-1" :class="refName ? '!border-green-500' : (refErr ? '!border-red-400' : '')" placeholder="🎁 {{ __('referral mobile / scan card') }}" :disabled="locked()">
           <div class="text-[11px] mt-0.5" :class="refErr ? 'text-red-600' : 'text-green-700'" x-show="refName || refErr" x-text="refErr || ('✓ '+refName)"></div></div></template>
       </div>
-      <div x-show="cfg.referral && refType" x-cloak class="grid grid-cols-2 gap-1 mb-2 text-xs">
+      <div x-show="cfg.referral && refType && type!=='STAFF'" x-cloak class="grid grid-cols-2 gap-1 mb-2 text-xs">
         <button type="button" class="btn btn-sm justify-center" :class="refMode==='SELF' ? 'bg-orange-600 text-white' : 'btn-light'" @click="refMode='SELF'" :disabled="locked()">👤 {{ __('Member himself') }}</button>
         <button type="button" class="btn btn-sm justify-center" :class="refMode==='GUEST' ? 'bg-sky-600 text-white' : 'btn-light'" @click="refMode='GUEST'" :disabled="locked()">👨‍👩‍👧 {{ __('Friend / family') }}</button>
       </div>
-      <input x-model="phone" class="inp mb-2 !py-1" :placeholder="type==='DELIVERY' && cfg.delivery ? 'customer phone *' : 'customer phone (optional)'" :disabled="locked()">
+      <input x-show="type!=='STAFF'" x-model="phone" class="inp mb-2 !py-1" :placeholder="type==='DELIVERY' && cfg.delivery ? 'customer phone *' : 'customer phone (optional)'" :disabled="locked()">
       @if($cfg['delivery'])
       <div x-show="type==='DELIVERY'" x-cloak class="rounded-lg bg-orange-50 border border-orange-200 p-2 mb-2 space-y-1">
         <div class="text-xs font-semibold text-orange-800">🛵 {{ __('Home delivery: the manager gives it to a rider') }}</div>
@@ -94,7 +117,12 @@
           <div class="w-16 text-right" x-text="'৳'+(l.qty*l.price).toFixed(0)"></div></div></template>
         <div x-show="!lines.length" class="text-center text-slate-400 py-6 text-sm">Tap menu items to add</div>
       </div>
-      <div class="text-sm mt-3 space-y-1">
+      <div x-show="type==='STAFF'" x-cloak class="text-sm mt-3 space-y-2">
+        <div class="flex justify-between text-xl font-bold border-t pt-1"><span>{{ __('Staff meal value') }}</span><span x-text="'৳'+sub().toFixed(2)"></span></div>
+        <div x-show="staff() && sub()>staffLeft()+0.009" class="text-xs rounded bg-red-50 text-red-700 px-2 py-1">⛔ {{ __('Above what is left of today’s allowance.') }}</div>
+        <button type="button" class="btn w-full justify-center bg-amber-600 text-white hover:bg-amber-700" @click="staffMeal()" :disabled="busy || !lines.length || !staff() || sub()>staffLeft()+0.009">🍳 {{ __('Send staff meal to kitchen') }}</button>
+      </div>
+      <div class="text-sm mt-3 space-y-1" x-show="type!=='STAFF'">
         <div class="flex justify-between"><span>Subtotal</span><span x-text="'৳'+sub().toFixed(2)"></span></div>
         <div class="flex justify-between items-center"><span>{{ __('Your discount') }} (max {{ $cfg['discount_limit'] }}%)</span><input type="number" x-model.number="discount" class="inp !w-24 !py-0.5 text-right" :disabled="locked()"></div>
         <div class="flex justify-between text-green-700" x-show="memberDisc()>0" x-cloak><span x-text="(refMode==='SELF' ? '👤 {{ __('Member discount') }}' : '👨‍👩‍👧 {{ __('Member’s guest discount') }}')"></span><span x-text="'-৳'+memberDisc().toFixed(2)"></span></div>
@@ -110,14 +138,14 @@
         <div class="flex justify-between"><span x-text="'VAT '+cfg.vat+'%'"></span><span x-text="'৳'+vat().toFixed(2)"></span></div>
         <div class="flex justify-between text-xl font-bold border-t pt-1"><span>Total</span><span x-text="'৳'+total().toFixed(2)"></span></div>
       </div>
-      <div class="mt-3 space-y-2">
+      <div class="mt-3 space-y-2" x-show="type!=='STAFF'">
         <template x-for="(p,i) in pays"><div class="flex gap-1">
           <select x-model="p.payment_method_id" class="inp !py-1">@foreach($methods as $m)<option value="{{ $m->id }}" data-type="{{ $m->type }}">{{ $m->name }}</option>@endforeach</select>
           <input type="number" x-model.number="p.amount" class="inp !py-1 !w-28" placeholder="৳"><input x-model="p.reference" class="inp !py-1 !w-28" placeholder="TxID (MFS)"></div></template>
         <div class="flex gap-2 text-xs"><button class="btn btn-light btn-sm" @click="pays.push({payment_method_id:'{{ $methods->first()->id }}',amount:0,reference:''})">+ split payment</button>
           <span class="ml-auto" x-show="change()>0" x-text="'Change ৳'+change().toFixed(2)"></span></div>
       </div>
-      <div class="grid grid-cols-2 gap-2 mt-3">
+      <div class="grid grid-cols-2 gap-2 mt-3" x-show="type!=='STAFF'">
         <button x-show="!_server" class="btn btn-dark justify-center" @click="kot()" :disabled="!lines.length || !!orderId || busy">🍳 Send KOT</button>
         <button x-show="_server && _server.kot_sent!==false" x-cloak class="btn btn-dark justify-center" @click="editing ? saveEdit(true) : addMore()" :disabled="busy || !lines.length" x-text="editing ? '🍳 {{ __('Save & send KOT') }}' : '➕ {{ __('Add items → KOT') }}'"></button>
         <button x-show="_server && _server.kot_sent===false" x-cloak class="btn justify-center bg-purple-600 text-white hover:bg-purple-700" @click="waiterKot()" :disabled="busy || !lines.length" x-text="editing ? '🍳 {{ __('Save & send KOT') }}' : '🍳 {{ __('Send waiter’s KOT') }}'"></button>
@@ -144,10 +172,12 @@
 function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first()->id }}'; return {
   menu: @json($menu), cfg: @json($cfg), methods: @json($methods), tables: @json($tables), serverOpen: @json($open),
   cats: [], cat:'', q:'', lines:[], type:'DINE_IN', table:'', phone:'', discount:0, waiter:'', ref:'', refName:'', refErr:'', refType:'', refMode:'GUEST', refOk:false, editing:false, fs:false, cust:{customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''},
-  pays:[{payment_method_id:firstPm, amount:0, reference:''}], orderId:null, orderNo:null, busy:false, msg:'', err:false,
+  pays:[{payment_method_id:firstPm, amount:0, reference:''}], orderId:null, orderNo:null, _server:null, busy:false, msg:'', err:false,
+  staffId:'', min:{},
   online: true, outbox: [], localOpen: [], lastSync: null, syncing:false, syncMsg:'', syncErr:false, swReady:false,
   init(){
     this.cats=[...new Set(this.menu.map(m=>m.category))];
+    try{ this.min=JSON.parse(localStorage.getItem('pos_min')||'{}') }catch(e){}
     this.fs=fsOn(); window.addEventListener('fs-change', e=>this.fs=e.detail);
     if(this.cfg.qr){ this.qrLoad(); setInterval(()=>this.qrLoad(), 15000) }   // QR orders + table calls
     if(!this.cfg.offline) return;
@@ -169,6 +199,20 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
     for(const o of j.orders){ const i=this.serverOpen.findIndex(s=>s.id===o.id); i<0 ? this.serverOpen.push(o.order) : (this.serverOpen[i]=o.order) } }catch(e){} },
   async qrAnswer(c, what){ await fetch('{{ url('/table-calls') }}/'+c.id+'/'+what,{method:'POST',headers:{Accept:'application/json','X-CSRF-TOKEN':this.csrf()}}); this.qrLoad() },
   beep(){ if(!this.sound) return; try{ const a=new (window.AudioContext||window.webkitAudioContext)(); [0,0.25].forEach(t=>{ const o=a.createOscillator(), g=a.createGain(); o.frequency.value=880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.25,a.currentTime+t); o.start(a.currentTime+t); o.stop(a.currentTime+t+.15) }) }catch(e){} },
+  // ---------- order lists (minimise is remembered on this computer) ----------
+  toggle(k){ this.min={...this.min,[k]:!this.min[k]}; try{ localStorage.setItem('pos_min', JSON.stringify(this.min)) }catch(e){} },
+  waiterList(){ return this.serverOpen.filter(o=>o.source==='WAITER') },
+  kitchenList(){ return this.serverOpen.filter(o=>o.source!=='WAITER') },
+  waiting(){ return this.waiterList().filter(o=>o.kot_sent===false).length },
+  orderLabel(o){ return (o.kot_sent===false ? '🧑‍🍳 KOT? ' : '')+(o.pay_claim_method ? '📲 ' : '')+o.number+' · '+(o.table ? o.table.name : o.order_type)+' · ৳'+Math.round(o.total)+(o.pay_claim_method ? ' · paid '+o.pay_claim_method : '') },
+  // ---------- staff meal (not a sale) ----------
+  staff(){ return this.cfg.staff.find(p=>String(p.id)===String(this.staffId)) || null },
+  staffLeft(){ const p=this.staff(); return p ? Math.max(0, Math.round((p.allowance-p.used)*100)/100) : 0 },
+  async staffMeal(){ const p=this.staff(); if(!p) return this.fail('Choose who is eating.');
+    if(this.cfg.offline && !this.online) return this.fail('A staff meal needs the network (the daily allowance is checked on the server).');
+    const j=await this.req('{{ route('pos.staff_meal') }}',{staff_id:p.id, lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
+    if(j && j.offline) return this.fail('Server not reachable.');
+    if(j && j.order){ p.used=j.used; if(this.cfg.kot_print) this.printKot(j.order.id); const m=j.message; this.reset(); this.type='DINE_IN'; this.err=false; this.msg='✓ '+m } },
   // ---------- helpers ----------
   mine(){ return this.outbox.filter(o=>o.user_id===this.cfg.user.id) },
   myOpen(){ return this.localOpen.filter(o=>o.user_id===this.cfg.user.id) },
@@ -223,7 +267,7 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
       this.msg='📲 Customer paid by '+o.pay_claim_method+' ৳'+Math.round(+o.pay_claim_amount)+' · TrxID '+o.pay_claim_trx+' — check it in the '+o.pay_claim_method+' app, then press Pay'; this.err=false } },
   loadLocal(o){ this.reset(); this.orderId=o.lid; this.orderNo=o.ref; this.type=o.order_type; this.table=o.dining_table_id||''; this.phone=o.customer_phone||''; this.discount=o.discount;
     this.lines=o.lines.map(l=>({...l})); this.pays[0].amount=o.total },
-  reset(){ this.lines=[]; this.orderId=null; this.orderNo=null; this._server=null; this.discount=0; this.table=''; this.phone=''; this.waiter=''; this.ref=''; this.refName=''; this.refErr=''; this.refType=''; this.refMode='GUEST'; this.refOk=false; this.editing=false; this.cust={customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''}; this.pays=[{payment_method_id:firstPm,amount:0,reference:''}] },
+  reset(){ this.lines=[]; this.orderId=null; this.orderNo=null; this._server=null; this.discount=0; this.table=''; this.phone=''; this.waiter=''; this.ref=''; this.refName=''; this.refErr=''; this.refType=''; this.refMode='GUEST'; this.refOk=false; this.editing=false; this.staffId=''; this.cust={customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''}; this.pays=[{payment_method_id:firstPm,amount:0,reference:''}] },
   /** POST to the server; {offline:true} when the network / server cannot be reached. */
   async req(url, body){ this.busy=true; this.msg=''; try{
       let r; try{ r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':this.csrf()},body:JSON.stringify(body)}) }

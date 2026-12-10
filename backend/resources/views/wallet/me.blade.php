@@ -1,6 +1,19 @@
 @extends('layouts.app')
 @section('title', __('My wallet'))
 @section('content')
+@if($meal['on'])
+<div class="card p-4 mb-4 border-2 border-amber-300 bg-amber-50">
+  <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+    <div class="font-semibold">🍽 {{ __('Today’s food allowance') }} · {{ now()->format('d M') }}</div>
+    <div class="text-sm">{{ __('Allowance') }} <b>৳{{ number_format($meal['allowance']) }}</b></div>
+    <div class="text-sm">{{ __('Eaten') }} <b>৳{{ number_format($meal['used']) }}</b></div>
+    <div class="text-lg font-bold text-amber-800">{{ __('Left') }} ৳{{ number_format($meal['left']) }}</div>
+  </div>
+  <div class="h-2 rounded bg-amber-200 mt-2 overflow-hidden"><div class="h-2 bg-amber-600" style="width: {{ $meal['allowance'] > 0 ? min(100, round($meal['used'] / $meal['allowance'] * 100)) : 100 }}%"></div></div>
+  @foreach($meal['meals'] as $m)<div class="text-sm mt-1 flex gap-2"><span class="text-slate-500">{{ $m['at'] }}</span><span class="flex-1">{{ $m['items'] }}</span><b>৳{{ number_format($m['amount']) }}</b></div>@endforeach
+  <div class="text-xs text-slate-500 mt-2">{{ __('This is not wallet money: it starts again every day and nothing is carried forward.') }}</div>
+</div>
+@endif
 <div class="grid lg:grid-cols-3 gap-4">
   <div class="space-y-4">
     <div class="card p-5 bg-gradient-to-br from-emerald-600 to-emerald-800 text-white">

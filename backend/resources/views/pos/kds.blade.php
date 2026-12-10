@@ -17,6 +17,7 @@
     <div class="ml-auto flex items-center gap-2 text-sm">
       <span class="badge bg-slate-100 text-slate-700" x-text="orders.length+' {{ __('orders') }} · '+items()+' {{ __('items') }}'"></span>
       <label class="flex items-center gap-1"><input type="checkbox" x-model="sound"> 🔔 {{ __('Sound') }}</label>
+      <button type="button" class="btn btn-light btn-sm" @click="minAll()" x-text="allMin() ? '▾ {{ __('Open all') }}' : '▸ {{ __('Minimise all') }}'"></button>
       <button type="button" class="btn btn-dark btn-sm" onclick="fsToggle()">⛶ {{ __('Full screen') }}</button>
       <span x-show="err" x-cloak class="text-red-600" x-text="err"></span>
     </div>
@@ -27,8 +28,10 @@
   <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
     <template x-for="o in orders" :key="o.id">
       <div class="card p-3 flex flex-col" :class="o.age > 15 ? 'border-red-400 border-2' : (fresh.includes(o.id) ? 'border-brand-500 border-2' : '')">
-        <div class="flex justify-between font-bold"><span x-text="o.table ? '{{ __('Table') }} '+o.table : o.type.replace('_',' ')"></span><span x-text="o.age+' min'" :class="o.age>15 ? 'text-red-600' : 'text-slate-500'"></span></div>
+        <button type="button" class="w-full flex justify-between font-bold text-left" @click="toggle(o.id)" :aria-expanded="!min[o.id]"><span><span x-text="min[o.id] ? '▸ ' : '▾ '"></span><span x-text="o.table ? '{{ __('Table') }} '+o.table : (o.type==='STAFF' ? '🍽 {{ __('STAFF MEAL') }}' : o.type.replace('_',' '))"></span> <span class="text-xs font-normal text-slate-500" x-show="min[o.id]" x-text="'· '+o.lines.length+' {{ __('items') }}'"></span></span><span x-text="o.age+' min'" :class="o.age>15 ? 'text-red-600' : 'text-slate-500'"></span></button>
         <div class="text-xs text-slate-400 mb-1" x-text="o.number+' · '+o.at"></div>
+        <div x-show="!min[o.id]" class="flex flex-col">
+        <div x-show="o.staff" class="text-xs rounded bg-amber-50 text-amber-800 px-2 py-1 mb-2 font-semibold" x-text="'🍽 {{ __('Staff meal for') }} '+o.staff"></div>
         <div x-show="o.qr" class="text-xs rounded bg-purple-50 text-purple-800 px-2 py-1 mb-2 font-semibold">📱 {{ __('QR order from the table') }}</div>
         <div x-show="o.delivery" class="text-xs rounded bg-orange-50 text-orange-800 px-2 py-1 mb-2"><b x-text="(o.online ? '🌐 ' : '')+'🛵 HOME DELIVERY'"></b> · <span x-text="o.delivery"></span><span x-show="o.rider" x-text="' · rider '+o.rider"></span></div>
         <template x-for="l in o.lines" :key="l.id"><button type="button" class="w-full text-left flex justify-between items-start py-2 px-2 rounded hover:bg-green-50 border-b" @click="ready(l.id)">
@@ -36,6 +39,7 @@
             <span x-show="l.note" class="block text-xs text-amber-700" x-text="'📝 '+l.note"></span></span><span class="text-green-600">✓</span></button></template>
         <button type="button" class="btn btn-sm mt-2 bg-green-600 text-white hover:bg-green-700" @click="orderReady(o.id)">✓ {{ __('Whole order ready') }}</button>
         <button type="button" class="btn btn-sm btn-light mt-2" @click="printKot(o.id)" title="{{ __('Print the kitchen ticket (items not printed yet)') }}">🖨 KOT</button>
+        </div>
       </div>
     </template>
   </div>
@@ -44,6 +48,11 @@
 @push('scripts')
 <script>
 function kds(){ return { orders:[], loaded:false, err:'', fresh:[], seen:null, sound:true,
+  min: (()=>{ try{ return JSON.parse(localStorage.getItem('kds_min')||'{}') }catch(e){ return {} } })(),
+  save(){ try{ localStorage.setItem('kds_min', JSON.stringify(this.min)) }catch(e){} },
+  toggle(id){ this.min={...this.min,[id]:!this.min[id]}; this.save() },
+  allMin(){ return this.orders.length>0 && this.orders.every(o=>this.min[o.id]) },
+  minAll(){ const v=!this.allMin(); this.min=Object.fromEntries(this.orders.map(o=>[o.id,v])); this.save() },
   items(){ return this.orders.reduce((n,o)=>n+o.lines.length,0) },
   start(){ @if($loc) this.load(); setInterval(()=>this.load(), 8000); @endif },
   async load(){

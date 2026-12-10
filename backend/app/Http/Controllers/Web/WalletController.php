@@ -23,7 +23,7 @@ class WalletController extends Controller
         $u = $r->user();
 
         return view('wallet.me', [
-            'u' => $u, 'balance' => WalletService::balance($u), 'pending' => WalletService::pending($u),
+            'u' => $u, 'meal' => \App\Services\StaffMealService::today($u), 'balance' => WalletService::balance($u), 'pending' => WalletService::pending($u),
             'entries' => StaffWalletEntry::where('user_id', $u->id)->latest('id')->limit(100)->get(),
             'requests' => WalletWithdrawal::where('user_id', $u->id)->latest('id')->limit(30)->get(),
             'methods' => WalletService::methods(), 'min' => (float) \App\Support\Features::setting('wallet.min_withdraw', 200),

@@ -33,6 +33,8 @@ class DemoExtrasSeeder extends Seeder
         $this->assets($sa);
         $this->members($sa);
         $this->tracking();
+        \App\Support\KacchiMenu::load();
+        \App\Support\KacchiMenu::retireOldDemoDishes();
         auth()->forgetUser();
     }
 

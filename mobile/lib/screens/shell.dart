@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/alerts.dart';
 import '../core/i18n.dart';
 import '../core/session.dart';
 import '../core/updater.dart';
@@ -58,12 +59,14 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int index = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    Alerts.start(); // sound for new tasks and notifications
     // a newer app on the server: offer it once after sign-in (also in Me / More → "New version")
     Updater.check().then((_) {
       if (!mounted || !Updater.available) return;
@@ -73,6 +76,18 @@ class _ShellState extends State<Shell> {
         action: SnackBarAction(label: t('Update'), onPressed: () => Updater.run(context)),
       ));
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) Alerts.check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    Alerts.stop();
+    super.dispose();
   }
 
   @override

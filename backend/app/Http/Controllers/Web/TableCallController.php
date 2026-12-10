@@ -30,7 +30,7 @@ class TableCallController extends Controller
 
     public function feed(Request $r)
     {
-        abort_unless(QrOrderService::on(), 403);
+        abort_unless(QrOrderService::on() || \App\Services\WaiterOrderService::on(), 403);
         $ids = $r->filled('location') && in_array((int) $r->location, $this->branchIds($r)) ? [(int) $r->location] : $this->branchIds($r);
 
         return QrOrderService::feed($ids);

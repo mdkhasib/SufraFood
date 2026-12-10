@@ -45,6 +45,7 @@ class P
             // what the app shows: waiter ordering, branch-phone face scanning, how I check in, my face photo, wallet
             'waiter' => \App\Services\WaiterOrderService::isWaiter($u), 'face_kiosk' => \App\Support\AttendanceRules::isKiosk($u),
             'attendance_method' => \App\Support\AttendanceRules::method($u), 'face_on' => \App\Support\AttendanceRules::faceOn(), 'face_status' => $u->face_status,
+            'meal' => \App\Services\StaffMealService::today($u),
             'wallet_on' => \App\Services\WalletService::on() || $u->member_type, 'wallet_balance' => \App\Services\WalletService::balance($u),
             'account_type' => $u->account_type, 'member_type' => $u->member_type, 'member_type_name' => \App\Services\MemberService::typeName($u->member_type), 'referral_on' => \App\Services\MemberService::on(),
             'tracking' => \App\Services\TrackingService::shouldTrack($u), 'track_every' => \App\Services\TrackingService::intervalMinutes(),

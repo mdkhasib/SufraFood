@@ -16,7 +16,9 @@ class WalletScreen extends StatelessWidget {
         load: () async => await Api.get('/my-wallet') as Map,
         builder: (context, d, reload) {
           final free = ((d['balance'] ?? 0) as num) - ((d['pending'] ?? 0) as num);
+          final meal = Map<String, dynamic>.from(d['meal'] ?? {});
           return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+            if (meal['on'] == true) _MealCard(meal),
             Card(
               margin: const EdgeInsets.all(12),
               color: Colors.green.shade700,
@@ -105,5 +107,42 @@ class WalletScreen extends StatelessWidget {
       await run(context, () => Api.post('/me/payout', {'payout_bkash': b.text.trim().isEmpty ? null : b.text.trim(), 'payout_nagad': n.text.trim().isEmpty ? null : n.text.trim(), 'payout_bank': bank.text.trim().isEmpty ? null : bank.text.trim()}));
       await reload();
     }
+  }
+}
+
+/// Today's food allowance: not wallet money — it starts again every day.
+class _MealCard extends StatelessWidget {
+  final Map<String, dynamic> meal;
+  const _MealCard(this.meal);
+
+  @override
+  Widget build(BuildContext context) {
+    final allowance = (meal['allowance'] as num).toDouble();
+    final used = (meal['used'] as num).toDouble();
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      color: Colors.amber.shade50,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('🍽 ${t('Today’s food allowance')}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text('${t('Left')} ৳${(meal['left'] as num).toStringAsFixed(0)}', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.amber.shade900)),
+          Text('${t('Eaten')} ৳${used.toStringAsFixed(0)} / ৳${allowance.toStringAsFixed(0)}'),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(value: allowance > 0 ? (used / allowance).clamp(0.0, 1.0) : 1.0, minHeight: 8, color: Colors.amber.shade700, backgroundColor: Colors.amber.shade100),
+          for (final m in List<Map>.from(meal['meals'] ?? []))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Text('${m['at']} · ${m['items']}')),
+                Text('৳${(m['amount'] as num).toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          const SizedBox(height: 8),
+          Text(t('It starts again every day. Nothing is carried forward.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        ]),
+      ),
+    );
   }
 }

@@ -145,6 +145,8 @@ class SetupController extends Controller
             'pos.kot_print' => ['Print a kitchen ticket (KOT) when the cashier sends food to the kitchen (new items only for a running table)', 'bool'],
             'pos.max_total_discount_percent' => ['Maximum discount on one bill % (cashier discount + member discount together, for everyone)', 'number'],
             'pos.max_discount_amount' => ['Maximum discount on one bill ৳ (0 = no Taka limit)', 'number'],
+            'pos.staff_meal' => ['Staff meals on the POS (kitchen ticket and stock use, not a sale)', 'bool'],
+            'pos.staff_meal_daily' => ['Staff meal allowance per person per day ৳ (roles can differ: Setup → Staff meal allowance)', 'number'],
             'purchase.price_flag_percent' => ['Flag purchase price above last price by %', 'number'],
         ],
     ];
@@ -265,6 +267,32 @@ class SetupController extends Controller
         }
 
         return redirect()->route('setup.roles', ['tab' => 'edit'])->with('ok', $changed ? "Permissions saved ($changed role(s) changed)" : 'No changes');
+    }
+
+    /** Daily staff meal allowance, role by role (blank = the company figure). */
+    public function staffMeals(Request $r)
+    {
+        abort_unless($r->user()->is_super_admin, 403, 'Only the Super Admin sets the food allowance.');
+
+        return view('setup.staff-meals', ['roles' => Role::withCount('users')->orderBy('id')->get(), 'default' => \App\Services\StaffMealService::companyDefault()]);
+    }
+
+    public function saveStaffMeals(Request $r)
+    {
+        abort_unless($r->user()->is_super_admin, 403, 'Only the Super Admin sets the food allowance.');
+        $r->validate(['default' => 'required|numeric|min:0|max:100000', 'role' => 'array', 'role.*' => 'nullable|numeric|min:0|max:100000']);
+        Features::setSetting('pos.staff_meal_daily', (float) $r->input('default'));
+        foreach (Role::all() as $role) {
+            $v = $r->input('role.'.$role->id);
+            $new = $v === null || $v === '' ? null : (float) $v;
+            $old = $role->meal_allowance === null ? null : (float) $role->meal_allowance;
+            if ($new !== $old) {
+                $role->update(['meal_allowance' => $new]);
+                Audit::log('role.meal_allowance', $role, ['meal_allowance' => $old], ['meal_allowance' => $new]);
+            }
+        }
+
+        return back()->with('ok', 'Food allowance saved');
     }
 
     public function updateRole(Request $r, Role $role)

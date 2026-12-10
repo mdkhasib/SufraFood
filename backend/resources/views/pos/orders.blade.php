@@ -10,11 +10,11 @@
 <div class="card overflow-x-auto"><table class="t">
 <tr><th>No.</th><th>Branch</th><th>Type</th><th>Items</th><th>Total</th><th>Paid by</th><th>Status</th><th></th></tr>
 @foreach($orders as $o)
-<tr><td>{{ $o->number }}<div class="text-xs text-slate-400">{{ $o->created_at->format('d M h:i A') }} · {{ $o->cashier->name }}</div></td><td>{{ $o->location->name }}</td><td>{{ $o->order_type }}</td>
+<tr><td>{{ $o->number }}<div class="text-xs text-slate-400">{{ $o->created_at->format('d M h:i A') }} · {{ $o->cashier->name }}</div></td><td>{{ $o->location->name }}</td><td>{{ $o->order_type }}@if($o->staff)<div class="text-xs text-amber-700">🍽 {{ $o->staff->name }} · {{ __('not a sale') }}</div>@endif</td>
 <td class="text-xs">{{ $o->lines->map(fn($l)=>$l->item->name.' ×'.(float)$l->qty)->join(', ') }}</td><td class="font-semibold">{{ $U::tk($o->total, 2) }}</td>
 <td class="text-xs">{{ $o->payments->map(fn($p)=>$p->paymentMethod->name.' '.number_format($p->amount))->join(', ') }}</td><td>{!! $U::badge($o->status) !!} <span class="text-xs">{{ $o->void_reason }}</span></td>
 <td>@if($o->status==='PAID')<a href="{{ route('pos.receipt', $o) }}" target="_blank" class="btn btn-light btn-sm">🧾</a>@endif
-@if($o->status==='OPEN' && auth()->user()->hasPerm('pos.void'))<form method="post" action="{{ route('pos.void', $o) }}" class="flex gap-1">@csrf<input name="reason" class="inp !py-1 !w-28" placeholder="reason" required><button class="btn btn-red btn-sm">Void</button></form>@endif</td></tr>
+@if(in_array($o->status, ['OPEN', 'STAFF']) && auth()->user()->hasPerm('pos.void'))<form method="post" action="{{ route('pos.void', $o) }}" class="flex gap-1">@csrf<input name="reason" class="inp !py-1 !w-28" placeholder="reason" required><button class="btn btn-red btn-sm">{{ $o->status === 'STAFF' ? __('Cancel meal') : 'Void' }}</button></form>@endif</td></tr>
 @endforeach
 </table></div>
 <div class="mt-3">{{ $orders->links() }}</div>

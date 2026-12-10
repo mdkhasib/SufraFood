@@ -6,8 +6,8 @@ return [
     | its own build number and offers "Update" in the profile. bytes = the APK's size, so the app is told only once the
     | new file is really online (0 = do not check).
     */
-    'app_release' => ['version' => '1.5.0', 'build' => 8, 'bytes' => 28409630,
-        'notes' => 'Update from inside the app · kitchen ticket (KOT) printing · discount limits'],
+    'app_release' => ['version' => '1.6.0', 'build' => 9, 'bytes' => 28639445,
+        'notes' => 'Staff meal allowance · sound for new tasks · new menu'],
 
     /*
     | Feature catalogue. Super Admin switches each one OFF / PILOT / ON.
@@ -205,6 +205,8 @@ return [
         'pos.max_total_discount_percent' => 30, // nobody (cashier discount + member discount together) can go above this % of a bill
         'pos.max_discount_amount' => 0, // and above this many Taka on one bill (0 = no Taka limit)
         'pos.kot_print' => 1, // print a kitchen ticket (KOT) when the cashier sends food to the kitchen
+        'pos.staff_meal' => 1, // staff meals on the POS (kitchen + stock, not a sale)
+        'pos.staff_meal_daily' => 220, // daily food allowance per person; a role can have its own figure
         'members.max_discount_percent' => 20, // the highest member discount % a rate can give
         'members.max_commission_percent' => 15, // the highest commission % a rate can pay
         'referral.enabled' => 1, // commission to the referral member (owner, partner, vendor, premium) of a POS bill

@@ -45,6 +45,9 @@ const Map<String, String> _bn = {
   'Send to cashier': 'ক্যাশিয়ারে পাঠান', 'Send to kitchen': 'কিচেনে পাঠান', 'Free — tap to take an order': 'খালি — অর্ডার নিতে চাপুন',
   'Waiting for the cashier (KOT)': 'ক্যাশিয়ার KOT পাঠাবে', 'Note for the kitchen (less spicy, no onion…)': 'কিচেনের জন্য নোট (কম ঝাল, পেঁয়াজ ছাড়া…)',
   'No tables yet — the branch manager gives you tables in “Table waiters”.': 'এখনো টেবিল নেই — ব্রাঞ্চ ম্যানেজার “Table waiters”-এ টেবিল দেবেন।',
+  // staff meal + alerts
+  'Today’s food allowance': 'আজকের খাবার ভাতা', 'See what you ate today': 'আজ কী খেলেন দেখুন', 'Left': 'বাকি', 'Eaten': 'খাওয়া হয়েছে',
+  'It starts again every day. Nothing is carried forward.': 'প্রতিদিন নতুন করে শুরু হয়। বাকি টাকা পরের দিনে যায় না।', 'New task': 'নতুন কাজ',
   // wallet
   'My wallet': 'আমার ওয়ালেট', 'Wallet balance': 'ওয়ালেট ব্যালেন্স', 'Withdraw': 'উত্তোলন', 'Asked to withdraw': 'উত্তোলনের অনুরোধ',
   'My payout numbers': 'আমার বিকাশ / নগদ নম্বর', 'My withdrawals': 'আমার উত্তোলন', 'Wallet history': 'ওয়ালেটের হিসাব',

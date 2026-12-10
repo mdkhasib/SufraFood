@@ -48,7 +48,7 @@ class StockReportService
             $c = round((float) ($opening[$it->id] ?? 0), 3);
             $e = round((float) ($requested[$it->id] ?? 0), 3);
             $g = round((float) ($mv['TRANSFER_IN'] ?? 0) + (float) ($mv['PURCHASE_IN'] ?? 0) + (float) ($mv['PRODUCTION_OUT'] ?? 0), 3);
-            $k = round(-(float) ($mv['SALE'] ?? 0), 3);
+            $k = round(-(float) ($mv['SALE'] ?? 0) - (float) ($mv['STAFF_MEAL'] ?? 0), 3); // used at the POS: sales + staff meals
             $m = round(-(float) ($mv['WASTAGE'] ?? 0), 3);
             $ret = round(-(float) ($mv['TRANSFER_OUT'] ?? 0), 3);
             $i = round($c + $g, 3);

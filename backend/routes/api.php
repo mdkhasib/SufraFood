@@ -39,6 +39,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/switch-accounts/{user}', [Auth::class, 'switchTo'])->middleware('throttle:30,1');
     Route::post('/me/language', [Auth::class, 'language']);
     Route::get('/home', [Auth::class, 'home']);
+    // the app asks this every 30 s and rings for what is new
+    Route::get('/alerts', function (\Illuminate\Http\Request $r) {
+        $u = $r->user();
+
+        return [
+            'tasks' => \App\Models\Task::where('assignee_id', $u->id)->where('status', 'ASSIGNED')->latest('id')->limit(20)->get()
+                ->map(fn ($t) => ['id' => $t->id, 'title' => app()->getLocale() === 'bn' && $t->title_bn ? $t->title_bn : $t->title]),
+            'notifications' => \App\Models\AppNotification::where('user_id', $u->id)->whereNull('read_at')->latest('id')->limit(20)->get(['id', 'title', 'body']),
+        ];
+    });
     Route::get('/notifications', [Auth::class, 'notifications']);
     Route::post('/notifications/read-all', [Auth::class, 'readAll']);
     Route::get('/dashboard', [Auth::class, 'dashboard'])->middleware('perm:reports.management');

@@ -27,7 +27,7 @@ class LedgerService
         ['5000', 'Cost of Goods Sold', 'EXPENSE'], ['5100', 'Wastage & Stock Loss', 'EXPENSE'],
         ['6000', 'Salaries & Wages', 'EXPENSE'], ['6100', 'Rent', 'EXPENSE'], ['6200', 'Utilities', 'EXPENSE'],
         ['6300', 'Gas & Fuel', 'EXPENSE'], ['6400', 'Repairs & Maintenance', 'EXPENSE'], ['6500', 'Transport', 'EXPENSE'],
-        ['6600', 'Staff Profit Share', 'EXPENSE'], ['6610', 'Referral Commission', 'EXPENSE'], ['6700', 'Depreciation', 'EXPENSE'], ['6900', 'Other Expenses', 'EXPENSE'],
+        ['6600', 'Staff Profit Share', 'EXPENSE'], ['6610', 'Referral Commission', 'EXPENSE'], ['6620', 'Staff Meals', 'EXPENSE'], ['6700', 'Depreciation', 'EXPENSE'], ['6900', 'Other Expenses', 'EXPENSE'],
     ];
 
     protected static array $ids = [];

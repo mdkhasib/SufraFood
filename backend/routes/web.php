@@ -98,6 +98,8 @@ Route::middleware('auth')->group(function () {
 
     // Company Admin setup
     Route::middleware('admin')->prefix('setup')->name('setup.')->group(function () {
+        Route::get('/staff-meals', [SetupController::class, 'staffMeals'])->name('staff_meals');
+        Route::post('/staff-meals', [SetupController::class, 'saveStaffMeals'])->name('staff_meals.save');
         Route::get('/roles', [SetupController::class, 'roles'])->name('roles');
         Route::post('/roles', [SetupController::class, 'saveRoles'])->name('roles.save');
         Route::post('/roles/new', [SetupController::class, 'newRole'])->name('roles.new');
@@ -214,6 +216,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/pos/ping', [PosController::class, 'ping'])->name('pos.ping')->middleware('perm:pos.sell');
     Route::post('/pos/sync', [PosController::class, 'sync'])->name('pos.sync')->middleware('perm:pos.sell');
     Route::post('/pos/orders', [PosController::class, 'store'])->name('pos.store')->middleware('perm:pos.sell');
+    Route::post('/pos/staff-meal', [PosController::class, 'staffMeal'])->name('pos.staff_meal')->middleware('perm:pos.sell');
     Route::post('/pos/orders/{order}/pay', [PosController::class, 'pay'])->name('pos.pay')->middleware('perm:pos.sell');
     Route::post('/pos/orders/{order}/update', [PosController::class, 'update'])->name('pos.update')->middleware('perm:pos.sell');
     Route::post('/pos/orders/{order}/kot', [PosController::class, 'sendKot'])->name('pos.kot')->middleware('perm:pos.sell');

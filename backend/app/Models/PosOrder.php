@@ -28,6 +28,11 @@ class PosOrder extends Model
         ];
     }
 
+    public function staff()
+    {
+        return $this->belongsTo(User::class, 'staff_user_id');
+    }
+
     public function lines()
     {
         return $this->hasMany(PosOrderLine::class);

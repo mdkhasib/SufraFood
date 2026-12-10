@@ -26,7 +26,7 @@ class PosController extends Controller
         $methods = PaymentMethod::where('active', true)->get(['id', 'name', 'type']);
         $open = $shift ? PosOrder::with('lines.item', 'table', 'waiter', 'referrer')->where(fn ($w) => $w->where('cashier_shift_id', $shift->id)->orWhere(fn ($x) => $x->where('location_id', $shift->location_id)->whereIn('source', ['QR', 'WAITER'])))->where('status', 'OPEN')->where(fn ($w) => $w->whereNull('delivery_status')->orWhereIn('delivery_status', ['COOKING', 'READY']))->get() : collect();
         $branches = $u->isGroupWide() ? Location::where('type', 'BRANCH')->get() : collect();
-        $cfg = ['vat' => (float) Features::setting('pos.vat_percent', 5), 'sc' => (float) Features::setting('pos.service_charge_percent', 0), 'discount_limit' => $u->is_super_admin ? 100 : (float) ($u->discount_limit ?? 0), 'delivery' => \App\Support\Delivery::on(), 'qr' => \App\Services\QrOrderService::on() && $u->hasPerm('pos.table_calls'),
+        $cfg = ['vat' => (float) Features::setting('pos.vat_percent', 5), 'sc' => (float) Features::setting('pos.service_charge_percent', 0), 'discount_limit' => $u->is_super_admin ? 100 : (float) ($u->discount_limit ?? 0), 'delivery' => \App\Support\Delivery::on(), 'qr' => (\App\Services\QrOrderService::on() || \App\Services\WaiterOrderService::on()) && $u->hasPerm('pos.table_calls'),
             'offline' => (bool) (int) Features::setting('pos.offline_enabled', 1), 'sync_minutes' => max(1, (int) Features::setting('pos.sync_minutes', 10)),
             'user' => ['id' => $u->id, 'code' => $u->employee_code, 'name' => $u->name], 'location_id' => $shift?->location_id,
             'receipt' => $shift ? static::receiptCfg($shift->location) : null];
@@ -39,6 +39,8 @@ class PosController extends Controller
         $cfg['max_pct'] = PosService::maxDiscountPercent();
         $cfg['max_amt'] = max(0, (float) Features::setting('pos.max_discount_amount', 0));
         $cfg['kot_print'] = (bool) (int) Features::setting('pos.kot_print', 1);
+        $cfg['staff_meal'] = $shift && \App\Services\StaffMealService::on();
+        $cfg['staff'] = $cfg['staff_meal'] ? \App\Services\StaffMealService::branchStaff($shift->location_id) : [];
 
         return view('pos.index', compact('shift', 'menu', 'tables', 'methods', 'open', 'cfg', 'branches', 'deliveriesOpen', 'waiters'));
     }
@@ -98,6 +100,15 @@ class PosController extends Controller
         return response()->json(['message' => 'Order '.$o->number.' sent to kitchen', 'order' => $o->load('table', 'waiter', 'referrer')]);
     }
 
+    /** A staff meal: kitchen ticket and stock use, not a sale. */
+    public function staffMeal(Request $r)
+    {
+        $o = \App\Services\StaffMealService::create($r->user(), (int) $r->input('staff_id'), (array) $r->input('lines', []));
+        $day = \App\Services\StaffMealService::today($o->staff);
+
+        return response()->json(['message' => 'Staff meal '.$o->number.' sent to the kitchen · '.$o->staff->name.' has ৳'.number_format($day['left']).' left today', 'order' => $o, 'used' => $day['used']]);
+    }
+
     /** the cashier changes an open bill (a waiter's order before the KOT, more food, type, table, waiter, referral) */
     public function update(Request $r, PosOrder $order)
     {
@@ -128,7 +139,7 @@ class PosController extends Controller
     public function orders(Request $r)
     {
         $u = $r->user();
-        $q = PosOrder::with('cashier', 'location', 'payments.paymentMethod', 'lines.item')->when(! $u->isGroupWide(), fn ($w) => $w->where('location_id', $u->location_id))->latest('id');
+        $q = PosOrder::with('cashier', 'location', 'payments.paymentMethod', 'lines.item', 'staff')->when(! $u->isGroupWide(), fn ($w) => $w->where('location_id', $u->location_id))->latest('id');
 
         return view('pos.orders', ['orders' => $q->paginate(40), 'shifts' => CashierShift::with('cashier', 'location')->when(! $u->isGroupWide(), fn ($w) => $w->where('location_id', $u->location_id))->latest('id')->limit(15)->get()]);
     }
@@ -169,9 +180,9 @@ class PosController extends Controller
     {
         $loc = $this->kdsLocation($r);
 
-        return PosOrder::with(['lines' => fn ($q) => $q->where('kot_status', 'NEW')->with('item'), 'table', 'rider'])->where('location_id', $loc)->whereIn('status', ['OPEN', 'PAID'])
+        return PosOrder::with(['lines' => fn ($q) => $q->where('kot_status', 'NEW')->with('item'), 'table', 'rider', 'staff'])->where('location_id', $loc)->whereIn('status', ['OPEN', 'PAID', 'STAFF'])
             ->where('created_at', '>=', now()->subHours(12))->whereHas('lines', fn ($q) => $q->where('kot_status', 'NEW'))->orderBy('id')->get()
-            ->map(fn ($o) => ['id' => $o->id, 'number' => $o->number, 'type' => $o->order_type, 'table' => $o->table?->name,
+            ->map(fn ($o) => ['id' => $o->id, 'number' => $o->number, 'type' => $o->order_type, 'table' => $o->table?->name, 'staff' => $o->staff?->name,
                 'delivery' => $o->delivery_status ? trim(($o->customer_name ?: $o->customer_phone).' · '.($o->delivery_area ?: '')) : null, 'rider' => $o->rider?->name, 'online' => $o->source === 'ONLINE', 'qr' => $o->source === 'QR', 'age' => (int) $o->created_at->diffInMinutes(now()), 'at' => $o->created_at->format('h:i A'),
                 'lines' => $o->lines->map(fn ($l) => ['id' => $l->id, 'name' => $l->item?->name, 'name_bn' => $l->item?->name_bn, 'qty' => (float) $l->qty, 'note' => $l->note])->values()])->values();
     }
@@ -208,7 +219,7 @@ class PosController extends Controller
             $order->lines()->whereIn('id', $lines->pluck('id'))->whereNull('kot_printed_at')->update(['kot_printed_at' => now()]);
         }
 
-        return view('pos.kot', ['o' => $order->load('table', 'waiter', 'location', 'cashier'), 'lines' => $lines, 'addOn' => $addOn, 'reprint' => $all, 'by' => $r->user()]);
+        return view('pos.kot', ['o' => $order->load('table', 'waiter', 'location', 'cashier', 'staff'), 'lines' => $lines, 'addOn' => $addOn, 'reprint' => $all, 'by' => $r->user()]);
     }
 
     /** "All ready": every waiting item of one order. */

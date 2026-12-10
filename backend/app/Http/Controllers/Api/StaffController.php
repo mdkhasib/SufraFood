@@ -71,6 +71,7 @@ class StaffController extends Controller
         $u = $r->user();
 
         return [
+            'meal' => \App\Services\StaffMealService::today($u),
             'balance' => WalletService::balance($u), 'pending' => WalletService::pending($u), 'min' => (float) \App\Support\Features::setting('wallet.min_withdraw', 200),
             'methods' => collect(WalletService::methods())->map(fn ($v, $k) => ['key' => $k, 'label' => $v])->values(),
             'payout' => ['bkash' => $u->payout_bkash, 'nagad' => $u->payout_nagad, 'bank' => $u->payout_bank],
