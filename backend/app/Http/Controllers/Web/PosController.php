@@ -100,13 +100,17 @@ class PosController extends Controller
         return response()->json(['message' => 'Order '.$o->number.' sent to kitchen', 'order' => $o->load('table', 'waiter', 'referrer')]);
     }
 
-    /** A staff meal: kitchen ticket and stock use, not a sale. */
+    /** A staff meal (one person, or several sharing it): kitchen ticket and stock use, not a sale. */
     public function staffMeal(Request $r)
     {
-        $o = \App\Services\StaffMealService::create($r->user(), (int) $r->input('staff_id'), (array) $r->input('lines', []));
-        $day = \App\Services\StaffMealService::today($o->staff);
+        // staff_id: a POS screen opened before meals could be shared
+        $o = \App\Services\StaffMealService::create($r->user(), (array) $r->input('staff_ids', $r->input('staff_id')), (array) $r->input('lines', []));
+        $used = $o->mealShares->mapWithKeys(fn ($s) => [$s->user_id => \App\Services\StaffMealService::used($s->user_id)]);
+        $who = $o->mealShares->count() === 1
+            ? $o->eaterNames().' has ৳'.number_format(\App\Services\StaffMealService::today($o->mealShares[0]->user)['left']).' left today'
+            : '৳'.number_format($o->mealShares[0]->amount, 2).' each from '.$o->eaterNames();
 
-        return response()->json(['message' => 'Staff meal '.$o->number.' sent to the kitchen · '.$o->staff->name.' has ৳'.number_format($day['left']).' left today', 'order' => $o, 'used' => $day['used']]);
+        return response()->json(['message' => 'Staff meal '.$o->number.' sent to the kitchen · '.$who, 'order' => $o, 'used' => $used]);
     }
 
     /** the cashier changes an open bill (a waiter's order before the KOT, more food, type, table, waiter, referral) */
@@ -139,7 +143,7 @@ class PosController extends Controller
     public function orders(Request $r)
     {
         $u = $r->user();
-        $q = PosOrder::with('cashier', 'location', 'payments.paymentMethod', 'lines.item', 'staff')->when(! $u->isGroupWide(), fn ($w) => $w->where('location_id', $u->location_id))->latest('id');
+        $q = PosOrder::with('cashier', 'location', 'payments.paymentMethod', 'lines.item', 'mealShares.user')->when(! $u->isGroupWide(), fn ($w) => $w->where('location_id', $u->location_id))->latest('id');
 
         return view('pos.orders', ['orders' => $q->paginate(40), 'shifts' => CashierShift::with('cashier', 'location')->when(! $u->isGroupWide(), fn ($w) => $w->where('location_id', $u->location_id))->latest('id')->limit(15)->get()]);
     }
@@ -180,9 +184,9 @@ class PosController extends Controller
     {
         $loc = $this->kdsLocation($r);
 
-        return PosOrder::with(['lines' => fn ($q) => $q->where('kot_status', 'NEW')->with('item'), 'table', 'rider', 'staff'])->where('location_id', $loc)->whereIn('status', ['OPEN', 'PAID', 'STAFF'])
+        return PosOrder::with(['lines' => fn ($q) => $q->where('kot_status', 'NEW')->with('item'), 'table', 'rider', 'mealShares.user'])->where('location_id', $loc)->whereIn('status', ['OPEN', 'PAID', 'STAFF'])
             ->where('created_at', '>=', now()->subHours(12))->whereHas('lines', fn ($q) => $q->where('kot_status', 'NEW'))->orderBy('id')->get()
-            ->map(fn ($o) => ['id' => $o->id, 'number' => $o->number, 'type' => $o->order_type, 'table' => $o->table?->name, 'staff' => $o->staff?->name,
+            ->map(fn ($o) => ['id' => $o->id, 'number' => $o->number, 'type' => $o->order_type, 'table' => $o->table?->name, 'staff' => $o->eaterNames() ?: null,
                 'delivery' => $o->delivery_status ? trim(($o->customer_name ?: $o->customer_phone).' · '.($o->delivery_area ?: '')) : null, 'rider' => $o->rider?->name, 'online' => $o->source === 'ONLINE', 'qr' => $o->source === 'QR', 'age' => (int) $o->created_at->diffInMinutes(now()), 'at' => $o->created_at->format('h:i A'),
                 'lines' => $o->lines->map(fn ($l) => ['id' => $l->id, 'name' => $l->item?->name, 'name_bn' => $l->item?->name_bn, 'qty' => (float) $l->qty, 'note' => $l->note])->values()])->values();
     }
@@ -219,7 +223,7 @@ class PosController extends Controller
             $order->lines()->whereIn('id', $lines->pluck('id'))->whereNull('kot_printed_at')->update(['kot_printed_at' => now()]);
         }
 
-        return view('pos.kot', ['o' => $order->load('table', 'waiter', 'location', 'cashier', 'staff'), 'lines' => $lines, 'addOn' => $addOn, 'reprint' => $all, 'by' => $r->user()]);
+        return view('pos.kot', ['o' => $order->load('table', 'waiter', 'location', 'cashier', 'mealShares.user'), 'lines' => $lines, 'addOn' => $addOn, 'reprint' => $all, 'by' => $r->user()]);
     }
 
     /** "All ready": every waiting item of one order. */

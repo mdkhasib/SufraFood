@@ -25,7 +25,7 @@
     <div class="b">{{ $o->location?->name }}</div>
     <div class="big">{{ $o->table ? __('Table').' '.$o->table->name : str_replace('_', ' ', $o->order_type) }}</div>
     <div>{{ $o->number }} · {{ now()->format('d M H:i') }}</div>
-    @if($o->staff)<div class="tag">{{ __('STAFF MEAL') }} · {{ $o->staff->name }}</div>@endif
+    @if($o->status === 'STAFF' || $o->mealShares->isNotEmpty())<div class="tag">{{ __('STAFF MEAL') }} · {{ $o->eaterNames() }}</div>@endif
     @if($addOn)<div class="tag">+ {{ __('ADDED ITEMS') }}</div>@endif
     @if($reprint)<div class="tag">{{ __('REPRINT') }}</div>@endif
   </div>

@@ -28,9 +28,15 @@ class PosOrder extends Model
         ];
     }
 
-    public function staff()
+    /** staff meal: who ate it and each person's part */
+    public function mealShares()
     {
-        return $this->belongsTo(User::class, 'staff_user_id');
+        return $this->hasMany(StaffMealShare::class);
+    }
+
+    public function eaterNames(): string
+    {
+        return $this->mealShares->map(fn ($s) => $s->user?->name)->filter()->implode(', ');
     }
 
     public function lines()

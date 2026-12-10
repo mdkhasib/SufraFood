@@ -79,8 +79,8 @@ class StaffMealAndMenuTest extends GroupOpsTestCase
             ->assertSee('_server:null', false); // undeclared, the screen could not show "Send KOT" on a new order
 
         // breakfast ৳20 × 2 paratha
-        $j = $this->postJson(route('pos.staff_meal'), ['staff_id' => $eater->id, 'lines' => [['item_id' => $this->dish('KK-201')->id, 'qty' => 2]]])->assertOk()->json();
-        $this->assertEquals(40, $j['used']);
+        $j = $this->postJson(route('pos.staff_meal'), ['staff_ids' => [$eater->id], 'lines' => [['item_id' => $this->dish('KK-201')->id, 'qty' => 2]]])->assertOk()->json();
+        $this->assertEquals(40, $j['used'][$eater->id]);
         $o = PosOrder::findOrFail($j['order']['id']);
         $this->assertSame('STAFF', $o->status);
         $this->assertEquals(0, $o->vat);
@@ -101,8 +101,8 @@ class StaffMealAndMenuTest extends GroupOpsTestCase
 
         // lunch + dinner count together: ৳180 more is exactly the ৳220, then nothing is left
         $this->actingAs($cashier);
-        $this->postJson(route('pos.staff_meal'), ['staff_id' => $eater->id, 'lines' => [['item_id' => $this->dish('KK-503')->id, 'qty' => 1]]])->assertOk();
-        $this->postJson(route('pos.staff_meal'), ['staff_id' => $eater->id, 'lines' => [['item_id' => $this->dish('KK-804')->id, 'qty' => 1]]])
+        $this->postJson(route('pos.staff_meal'), ['staff_ids' => [$eater->id], 'lines' => [['item_id' => $this->dish('KK-503')->id, 'qty' => 1]]])->assertOk();
+        $this->postJson(route('pos.staff_meal'), ['staff_ids' => [$eater->id], 'lines' => [['item_id' => $this->dish('KK-804')->id, 'qty' => 1]]])
             ->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'food allowance'));
         $day = StaffMealService::today($eater->fresh());
         $this->assertEquals([220.0, 220.0, 0.0], [$day['allowance'], $day['used'], $day['left']]);

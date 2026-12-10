@@ -86,9 +86,19 @@
         <select x-show="type==='DINE_IN'" x-model="table" class="inp !py-1 !w-24" :disabled="locked()"><option value="">table</option>@foreach($tables as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select>
       </div>
       <div x-show="type==='STAFF'" x-cloak class="rounded-lg bg-amber-50 border border-amber-300 p-2 mb-2 space-y-1">
-        <select x-model="staffId" class="inp !py-1"><option value="">👤 {{ __('who is eating? (staff of this branch)') }}</option>
-          <template x-for="p in cfg.staff" :key="p.id"><option :value="p.id" x-text="p.name+' · ৳'+Math.max(0,p.allowance-p.used)+' {{ __('left today') }}'"></option></template></select>
-        <template x-if="staff()"><div class="text-xs">{{ __('Allowance') }} ৳<span x-text="staff()?.allowance"></span> · {{ __('eaten today') }} ৳<span x-text="staff()?.used"></span> · <b>{{ __('left') }} ৳<span x-text="staffLeft()"></span></b></div></template>
+        <div class="flex items-center gap-2"><b class="text-xs">👥 {{ __('Who is eating? Tick everyone sharing this meal.') }}</b></div>
+        <input x-model="staffQ" class="inp !py-1" placeholder="{{ __('find a name') }}">
+        <div class="max-h-40 overflow-y-auto rounded border border-amber-200 bg-white divide-y">
+          <template x-for="p in cfg.staff.filter(p => !staffQ || p.name.toLowerCase().includes(staffQ.toLowerCase()))" :key="p.id">
+            <label class="flex items-center gap-2 px-2 py-1 text-xs cursor-pointer">
+              <input type="checkbox" :value="String(p.id)" x-model="staffIds">
+              <span class="flex-1" x-text="p.name"></span>
+              <b x-show="isPicked(p)" :class="shareOf(p)>leftOf(p)+0.009 ? 'text-red-700' : 'text-amber-800'" x-text="'−৳'+shareOf(p).toFixed(2)"></b>
+              <span class="text-slate-500 w-20 text-right" x-text="'৳'+leftOf(p)+' {{ __('left') }}'"></span>
+            </label>
+          </template>
+        </div>
+        <div class="text-xs" x-show="picked().length"><b x-text="picked().length"></b> {{ __('people') }} · <b x-text="'৳'+(shares()[0] || 0).toFixed(2)"></b> {{ __('each') }}</div>
         <div class="text-[11px] text-amber-800">{{ __('Not a sale: no money is taken. The kitchen gets a ticket and the stock is used.') }}</div>
       </div>
       <div class="flex flex-wrap gap-1 mb-2" x-show="type!=='STAFF'">
@@ -119,8 +129,8 @@
       </div>
       <div x-show="type==='STAFF'" x-cloak class="text-sm mt-3 space-y-2">
         <div class="flex justify-between text-xl font-bold border-t pt-1"><span>{{ __('Staff meal value') }}</span><span x-text="'৳'+sub().toFixed(2)"></span></div>
-        <div x-show="staff() && sub()>staffLeft()+0.009" class="text-xs rounded bg-red-50 text-red-700 px-2 py-1">⛔ {{ __('Above what is left of today’s allowance.') }}</div>
-        <button type="button" class="btn w-full justify-center bg-amber-600 text-white hover:bg-amber-700" @click="staffMeal()" :disabled="busy || !lines.length || !staff() || sub()>staffLeft()+0.009">🍳 {{ __('Send staff meal to kitchen') }}</button>
+        <div x-show="shortOnes().length" class="text-xs rounded bg-red-50 text-red-700 px-2 py-1">⛔ {{ __('Not enough allowance left:') }} <span x-text="shortOnes().map(p=>p.name).join(', ')"></span>. {{ __('Add more people to share, or take food off.') }}</div>
+        <button type="button" class="btn w-full justify-center bg-amber-600 text-white hover:bg-amber-700" @click="staffMeal()" :disabled="busy || !lines.length || !picked().length || shortOnes().length>0">🍳 {{ __('Send staff meal to kitchen') }}</button>
       </div>
       <div class="text-sm mt-3 space-y-1" x-show="type!=='STAFF'">
         <div class="flex justify-between"><span>Subtotal</span><span x-text="'৳'+sub().toFixed(2)"></span></div>
@@ -173,7 +183,7 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
   menu: @json($menu), cfg: @json($cfg), methods: @json($methods), tables: @json($tables), serverOpen: @json($open),
   cats: [], cat:'', q:'', lines:[], type:'DINE_IN', table:'', phone:'', discount:0, waiter:'', ref:'', refName:'', refErr:'', refType:'', refMode:'GUEST', refOk:false, editing:false, fs:false, cust:{customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''},
   pays:[{payment_method_id:firstPm, amount:0, reference:''}], orderId:null, orderNo:null, _server:null, busy:false, msg:'', err:false,
-  staffId:'', min:{},
+  staffIds:[], staffQ:'', min:{},
   online: true, outbox: [], localOpen: [], lastSync: null, syncing:false, syncMsg:'', syncErr:false, swReady:false,
   init(){
     this.cats=[...new Set(this.menu.map(m=>m.category))];
@@ -206,13 +216,19 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
   waiting(){ return this.waiterList().filter(o=>o.kot_sent===false).length },
   orderLabel(o){ return (o.kot_sent===false ? '🧑‍🍳 KOT? ' : '')+(o.pay_claim_method ? '📲 ' : '')+o.number+' · '+(o.table ? o.table.name : o.order_type)+' · ৳'+Math.round(o.total)+(o.pay_claim_method ? ' · paid '+o.pay_claim_method : '') },
   // ---------- staff meal (not a sale) ----------
-  staff(){ return this.cfg.staff.find(p=>String(p.id)===String(this.staffId)) || null },
-  staffLeft(){ const p=this.staff(); return p ? Math.max(0, Math.round((p.allowance-p.used)*100)/100) : 0 },
-  async staffMeal(){ const p=this.staff(); if(!p) return this.fail('Choose who is eating.');
+  picked(){ return this.staffIds.map(id=>this.cfg.staff.find(p=>String(p.id)===String(id))).filter(Boolean) },
+  isPicked(p){ return this.staffIds.includes(String(p.id)) },
+  leftOf(p){ return Math.max(0, Math.round((p.allowance-p.used)*100)/100) },
+  /** equal parts to the paisa, the same way the server splits */
+  shares(){ const n=this.picked().length, c=Math.round(this.sub()*100); return this.picked().map((p,i)=>(Math.floor(c/n)+(i<c%n ? 1 : 0))/100) },
+  shareOf(p){ const i=this.picked().findIndex(x=>x.id===p.id); return i<0 ? 0 : this.shares()[i] },
+  shortOnes(){ const s=this.shares(); return this.picked().filter((p,i)=>s[i]>this.leftOf(p)+0.009) },
+  async staffMeal(){ if(!this.picked().length) return this.fail('Choose who is eating.');
     if(this.cfg.offline && !this.online) return this.fail('A staff meal needs the network (the daily allowance is checked on the server).');
-    const j=await this.req('{{ route('pos.staff_meal') }}',{staff_id:p.id, lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
+    const j=await this.req('{{ route('pos.staff_meal') }}',{staff_ids:this.picked().map(p=>p.id), lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
     if(j && j.offline) return this.fail('Server not reachable.');
-    if(j && j.order){ p.used=j.used; if(this.cfg.kot_print) this.printKot(j.order.id); const m=j.message; this.reset(); this.type='DINE_IN'; this.err=false; this.msg='✓ '+m } },
+    if(j && j.order){ for(const p of this.cfg.staff) if(j.used[p.id]!==undefined) p.used=j.used[p.id];
+      if(this.cfg.kot_print) this.printKot(j.order.id); const m=j.message; this.reset(); this.type='DINE_IN'; this.err=false; this.msg='✓ '+m } },
   // ---------- helpers ----------
   mine(){ return this.outbox.filter(o=>o.user_id===this.cfg.user.id) },
   myOpen(){ return this.localOpen.filter(o=>o.user_id===this.cfg.user.id) },
@@ -267,7 +283,7 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
       this.msg='📲 Customer paid by '+o.pay_claim_method+' ৳'+Math.round(+o.pay_claim_amount)+' · TrxID '+o.pay_claim_trx+' — check it in the '+o.pay_claim_method+' app, then press Pay'; this.err=false } },
   loadLocal(o){ this.reset(); this.orderId=o.lid; this.orderNo=o.ref; this.type=o.order_type; this.table=o.dining_table_id||''; this.phone=o.customer_phone||''; this.discount=o.discount;
     this.lines=o.lines.map(l=>({...l})); this.pays[0].amount=o.total },
-  reset(){ this.lines=[]; this.orderId=null; this.orderNo=null; this._server=null; this.discount=0; this.table=''; this.phone=''; this.waiter=''; this.ref=''; this.refName=''; this.refErr=''; this.refType=''; this.refMode='GUEST'; this.refOk=false; this.editing=false; this.staffId=''; this.cust={customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''}; this.pays=[{payment_method_id:firstPm,amount:0,reference:''}] },
+  reset(){ this.lines=[]; this.orderId=null; this.orderNo=null; this._server=null; this.discount=0; this.table=''; this.phone=''; this.waiter=''; this.ref=''; this.refName=''; this.refErr=''; this.refType=''; this.refMode='GUEST'; this.refOk=false; this.editing=false; this.staffIds=[]; this.staffQ=''; this.cust={customer_name:'',delivery_address:'',delivery_area:'',delivery_note:''}; this.pays=[{payment_method_id:firstPm,amount:0,reference:''}] },
   /** POST to the server; {offline:true} when the network / server cannot be reached. */
   async req(url, body){ this.busy=true; this.msg=''; try{
       let r; try{ r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':this.csrf()},body:JSON.stringify(body)}) }
