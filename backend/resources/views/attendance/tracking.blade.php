@@ -16,7 +16,7 @@
     <div class="card overflow-x-auto"><table class="t text-sm">
       <tr><th>{{ __('On duty') }}</th><th class="text-right">{{ __('Distance') }}</th><th>{{ __('Status') }}</th></tr>
       <template x-for="p in board" :key="p.id">
-        <tr class="cursor-pointer" :class="sel===p.id ? 'bg-orange-50' : ''" @click="pick(p.id)">
+        <tr class="cursor-pointer" :class="sel===p.id ? 'bg-brand-50' : ''" @click="pick(p.id)">
           <td><div class="font-semibold" x-text="p.name"></div><div class="text-xs text-slate-500" x-text="p.position+' · '+(p.seen ? '{{ __('seen') }} '+p.seen : '{{ __('no position yet') }}')"></div></td>
           <td class="text-right whitespace-nowrap" x-text="p.distance!==null ? p.distance+' m' : '—'"></td>
           <td><span class="badge" :class="{'bg-green-100 text-green-800':p.status==='INSIDE','bg-amber-100 text-amber-800':p.status==='AWAY','bg-red-100 text-red-800':p.status==='ALERTED','bg-slate-100 text-slate-600':p.status==='NO_SIGNAL'}"
@@ -27,7 +27,7 @@
     </table></div>
     <div class="card p-3 text-sm" x-show="trail.length" x-cloak>
       <div class="font-semibold mb-1">{{ __('Trail today') }}</div>
-      <div class="max-h-48 overflow-y-auto"><template x-for="t in trail.slice().reverse()"><div class="flex justify-between border-b py-0.5"><span x-text="t.t"></span><span :class="t.out ? 'text-orange-700 font-semibold' : ''" x-text="t.d+' m'+(t.out ? ' · {{ __('outside') }}' : '')"></span></div></template></div>
+      <div class="max-h-48 overflow-y-auto"><template x-for="t in trail.slice().reverse()"><div class="flex justify-between border-b py-0.5"><span x-text="t.t"></span><span :class="t.out ? 'text-brand-700 font-semibold' : ''" x-text="t.d+' m'+(t.out ? ' · {{ __('outside') }}' : '')"></span></div></template></div>
     </div>
     @if($canEdit)
     <form method="post" action="{{ route('tracking.zone', $loc) }}" class="card p-3 space-y-2 text-sm">@csrf
@@ -63,7 +63,7 @@ function track(){ return {
     setInterval(() => this.load(), 30000);
   },
   drawZone(){ if (!this.map) return; this.zone.forEach(z => z.remove());
-    this.zone = [L.circle([this.zlat, this.zlng], {radius: this.zr, color: '#ea580c', weight: 2, fillOpacity: .06}).addTo(this.map),
+    this.zone = [L.circle([this.zlat, this.zlng], {radius: this.zr, color: '#08402c', weight: 2, fillOpacity: .06}).addTo(this.map),
       L.circle([this.zlat, this.zlng], {radius: this.zf, color: '#0284c7', weight: 1, dashArray: '4', fillOpacity: .04}).addTo(this.map),
       L.circleMarker([this.zlat, this.zlng], {radius: 4, color: '#111'}).addTo(this.map)] },
   draw(){ if (!this.map) return;

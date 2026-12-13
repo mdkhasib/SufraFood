@@ -107,17 +107,17 @@
           <div class="text-[11px] mt-0.5" :class="refErr ? 'text-red-600' : 'text-green-700'" x-show="refName || refErr" x-text="refErr || ('✓ '+refName)"></div></div></template>
       </div>
       <div x-show="cfg.referral && refType && type!=='STAFF'" x-cloak class="grid grid-cols-2 gap-1 mb-2 text-xs">
-        <button type="button" class="btn btn-sm justify-center" :class="refMode==='SELF' ? 'bg-orange-600 text-white' : 'btn-light'" @click="refMode='SELF'" :disabled="locked()">👤 {{ __('Member himself') }}</button>
+        <button type="button" class="btn btn-sm justify-center" :class="refMode==='SELF' ? 'bg-brand-600 text-white' : 'btn-light'" @click="refMode='SELF'" :disabled="locked()">👤 {{ __('Member himself') }}</button>
         <button type="button" class="btn btn-sm justify-center" :class="refMode==='GUEST' ? 'bg-sky-600 text-white' : 'btn-light'" @click="refMode='GUEST'" :disabled="locked()">👨‍👩‍👧 {{ __('Friend / family') }}</button>
       </div>
       <input x-show="type!=='STAFF'" x-model="phone" class="inp mb-2 !py-1" :placeholder="type==='DELIVERY' && cfg.delivery ? 'customer phone *' : 'customer phone (optional)'" :disabled="locked()">
       @if($cfg['delivery'])
-      <div x-show="type==='DELIVERY'" x-cloak class="rounded-lg bg-orange-50 border border-orange-200 p-2 mb-2 space-y-1">
-        <div class="text-xs font-semibold text-orange-800">🛵 {{ __('Home delivery: the manager gives it to a rider') }}</div>
+      <div x-show="type==='DELIVERY'" x-cloak class="rounded-lg bg-brand-50 border border-brand-200 p-2 mb-2 space-y-1">
+        <div class="text-xs font-semibold text-brand-800">🛵 {{ __('Home delivery: the manager gives it to a rider') }}</div>
         <input x-model="cust.customer_name" class="inp !py-1" placeholder="{{ __('customer name') }}" :disabled="locked()">
         <textarea x-model="cust.delivery_address" rows="2" class="inp !py-1" placeholder="{{ __('delivery address *') }}" :disabled="locked()"></textarea>
         <div class="flex gap-1"><input x-model="cust.delivery_area" class="inp !py-1" placeholder="{{ __('area') }}" :disabled="locked()"><input x-model="cust.delivery_note" class="inp !py-1" placeholder="{{ __('note') }}" :disabled="locked()"></div>
-        <div class="text-[11px] text-orange-800">{{ __('Send KOT now; take the cash when the rider brings it back (Home delivery board), or press Pay if the customer already paid.') }}</div>
+        <div class="text-[11px] text-brand-800">{{ __('Send KOT now; take the cash when the rider brings it back (Home delivery board), or press Pay if the customer already paid.') }}</div>
       </div>
       @endif
       <div class="divide-y max-h-64 overflow-y-auto">

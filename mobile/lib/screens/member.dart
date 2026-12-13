@@ -26,7 +26,7 @@ class MemberScreen extends StatelessWidget {
               Container(
                 margin: const EdgeInsets.all(12),
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF7C2D12), Color(0xFFEA580C)]), borderRadius: BorderRadius.circular(18)),
+                decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF052B1E), Color(0xFF0F6A46)]), borderRadius: BorderRadius.circular(18)),
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

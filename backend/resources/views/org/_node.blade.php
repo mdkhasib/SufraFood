@@ -13,7 +13,7 @@
       </div>
       @if($n['team'])<div class="mt-1.5"><span class="badge bg-{{ $c }}-50 text-{{ $c }}-700 text-[10px]">{{ $n['team']['name'] }}</span></div>@endif
       <div class="mt-2 flex items-center gap-1 text-[11px]">
-        @if($n['can_assign'])<button type="button" class="px-1.5 py-0.5 rounded bg-orange-600 text-white font-semibold" @click="$dispatch('assign-to', {id: {{ $n['id'] }}, name: @js($n['name'])})">+ {{ __('Task') }}</button>@endif
+        @if($n['can_assign'])<button type="button" class="px-1.5 py-0.5 rounded bg-brand-600 text-white font-semibold" @click="$dispatch('assign-to', {id: {{ $n['id'] }}, name: @js($n['name'])})">+ {{ __('Task') }}</button>@endif
         @if($n['can_edit'])<button type="button" class="px-1.5 py-0.5 rounded border" title="{{ __('Change who this person reports to') }}" @click="$dispatch('reports-to', {id: {{ $n['id'] }}, name: @js($n['name']), manager: {{ $n['manager_id'] ?? 'null' }}})">{{ __('Reports to') }}</button>@endif
         @if($n['below'])<a href="?root={{ $n['id'] }}" class="px-1.5 py-0.5 rounded border" title="{{ __('Show only this branch of the tree') }}">&#8982;</a>@endif
       </div>

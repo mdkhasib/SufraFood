@@ -33,7 +33,7 @@ class Alerts {
     _timer?.cancel();
     try {
       if (!_ready) {
-        await _plugin.initialize(settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+        await _plugin.initialize(settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_sufra')));
         await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
         _ready = true;
       }

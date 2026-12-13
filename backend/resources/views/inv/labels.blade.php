@@ -8,7 +8,7 @@
 <style>
   body { margin: 0; font-family: Inter, 'Hind Siliguri', sans-serif; color: #000; background: #f1f5f9; }
   .bar { padding: 10px; background: #0f172a; color: #fff; display: flex; gap: 10px; align-items: center; font-size: 13px; }
-  .bar button { background: #ea580c; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+  .bar button { background: #0f6a46; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
   .sheet { display: flex; flex-wrap: wrap; gap: {{ $size === 'A4' ? '0' : '4mm' }}; padding: 6mm; {{ $size === 'A4' ? 'width: 192mm; background:#fff;' : '' }} }
   .lab { width: {{ $dims[0] }}mm; height: {{ $dims[1] }}mm; box-sizing: border-box; border: 1px dashed #94a3b8; background: #fff; padding: 1.6mm 2mm; overflow: hidden; display: flex; flex-direction: column; font-size: {{ $dims[2] - 1 }}px; line-height: 1.25; }
   .co { font-size: {{ $dims[2] - 2 }}px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; color: #333; display: flex; justify-content: space-between; }

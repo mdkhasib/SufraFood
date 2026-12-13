@@ -33,7 +33,7 @@
         <div x-show="!min[o.id]" class="flex flex-col">
         <div x-show="o.staff" class="text-xs rounded bg-amber-50 text-amber-800 px-2 py-1 mb-2 font-semibold" x-text="'🍽 {{ __('Staff meal for') }} '+o.staff"></div>
         <div x-show="o.qr" class="text-xs rounded bg-purple-50 text-purple-800 px-2 py-1 mb-2 font-semibold">📱 {{ __('QR order from the table') }}</div>
-        <div x-show="o.delivery" class="text-xs rounded bg-orange-50 text-orange-800 px-2 py-1 mb-2"><b x-text="(o.online ? '🌐 ' : '')+'🛵 HOME DELIVERY'"></b> · <span x-text="o.delivery"></span><span x-show="o.rider" x-text="' · rider '+o.rider"></span></div>
+        <div x-show="o.delivery" class="text-xs rounded bg-brand-50 text-brand-800 px-2 py-1 mb-2"><b x-text="(o.online ? '🌐 ' : '')+'🛵 HOME DELIVERY'"></b> · <span x-text="o.delivery"></span><span x-show="o.rider" x-text="' · rider '+o.rider"></span></div>
         <template x-for="l in o.lines" :key="l.id"><button type="button" class="w-full text-left flex justify-between items-start py-2 px-2 rounded hover:bg-green-50 border-b" @click="ready(l.id)">
           <span><b x-text="l.qty+'×'"></b> <span x-text="l.name"></span> <span class="text-xs text-slate-400" x-text="l.name_bn"></span>
             <span x-show="l.note" class="block text-xs text-amber-700" x-text="'📝 '+l.note"></span></span><span class="text-green-600">✓</span></button></template>

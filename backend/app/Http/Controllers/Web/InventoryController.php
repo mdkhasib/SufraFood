@@ -189,6 +189,6 @@ class InventoryController extends Controller
         $categories = Item::whereIn('type', Item::STOCK_TYPES)->whereNotNull('category')->distinct()->orderBy('category')->pluck('category');
 
         return view('inv.ready-stock', ['reports' => $reports, 'branches' => $branches, 'loc' => $loc, 'canAll' => $canAll, 'date' => $date, 'category' => $category,
-            'categories' => $categories, 'logo' => \App\Support\Brand::logoUrl(), 'filename' => $name.'.pdf']);
+            'categories' => $categories, 'logo' => \App\Support\Brand::iconUrl(), 'filename' => $name.'.pdf']);
     }
 }

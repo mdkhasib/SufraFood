@@ -23,7 +23,7 @@
 <tr>
   <td><div class="font-medium">{{ $t->displayTitle() }} @if($t->template_id)<span class="badge bg-slate-100">recurring</span>@endif @if($t->priority==='URGENT')<span class="badge bg-red-600 text-white">{{ __('top priority') }}</span>@elseif($t->priority==='HIGH')<span class="badge bg-amber-100 text-amber-800">{{ __('high') }}</span>@endif @if($t->team)<span class="badge bg-{{ $t->team->color }}-100 text-{{ $t->team->color }}-800">{{ $t->team->name }}</span>@endif</div>
     @if($dl)
-      <div class="mt-1 rounded-lg bg-orange-50 border border-orange-200 p-2 text-sm space-y-0.5 max-w-md">
+      <div class="mt-1 rounded-lg bg-brand-50 border border-brand-200 p-2 text-sm space-y-0.5 max-w-md">
         <div class="flex items-center gap-2"><b>🛵 {{ $dl->number }}</b> {!! $U::badge($dl->delivery_status) !!} @if($dl->delivery_status === 'COOKING')<span class="text-xs text-amber-700">{{ __('kitchen is preparing') }}</span>@elseif($dl->delivery_status === 'READY')<span class="text-xs text-green-700 font-semibold">{{ __('ready: collect from kitchen') }}</span>@endif</div>
         <div>👤 {{ $dl->customer_name ?: __('Customer') }} · <a href="tel:{{ $dl->customer_phone }}" class="text-brand-700 font-semibold">📞 {{ $dl->customer_phone }}</a></div>
         <div>📍 {{ $dl->delivery_address }} @if($dl->delivery_area)<b>· {{ $dl->delivery_area }}</b>@endif @if($dl->mapsUrl())<a href="{{ $dl->mapsUrl() }}" target="_blank" class="text-xs text-brand-700">{{ __('map') }} ↗</a>@endif</div>

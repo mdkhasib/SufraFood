@@ -11,7 +11,7 @@
       @if($n['below'])<span class="text-[11px] text-slate-400">{{ $n['below'] }} {{ __('below') }}</span>@endif
     </div>
     <div class="flex gap-1 text-[11px] shrink-0">
-      @if($n['can_assign'])<button type="button" class="px-1.5 py-0.5 rounded bg-orange-600 text-white font-semibold" @click="$dispatch('assign-to', {id: {{ $n['id'] }}, name: @js($n['name'])})">+ {{ __('Task') }}</button>@endif
+      @if($n['can_assign'])<button type="button" class="px-1.5 py-0.5 rounded bg-brand-600 text-white font-semibold" @click="$dispatch('assign-to', {id: {{ $n['id'] }}, name: @js($n['name'])})">+ {{ __('Task') }}</button>@endif
       @if($n['can_edit'])<button type="button" class="px-1.5 py-0.5 rounded border" @click="$dispatch('reports-to', {id: {{ $n['id'] }}, name: @js($n['name']), manager: {{ $n['manager_id'] ?? 'null' }}})">{{ __('Reports to') }}</button>@endif
     </div>
   </div>

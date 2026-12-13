@@ -80,11 +80,8 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 24),
           Center(
             child: brandInfo?['logo'] != null
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.network(brandInfo!['logo'], height: 72, fit: BoxFit.contain, errorBuilder: (_, _, _) => _badge()),
-                  )
-                : _badge(),
+                ? Image.network(brandInfo!['logo'], height: 72, fit: BoxFit.contain, errorBuilder: (_, _, _) => _logo())
+                : _logo(),
           ),
           const SizedBox(height: 12),
           const Center(child: Text('Sufra GroupOps', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
@@ -189,10 +186,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _badge() => Container(
-        width: 72, height: 72,
-        decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(20)),
-        alignment: Alignment.center,
-        child: Text(brandInfo?['initials'] ?? 'সু', style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.bold)),
-      );
+  // the built-in logo: shown before the server answers, or without a network
+  Widget _logo() => Image.asset('assets/logo.png', height: 72, fit: BoxFit.contain);
 }

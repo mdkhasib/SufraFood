@@ -6,8 +6,8 @@ return [
     | its own build number and offers "Update" in the profile. bytes = the APK's size, so the app is told only once the
     | new file is really online (0 = do not check).
     */
-    'app_release' => ['version' => '1.6.0', 'build' => 9, 'bytes' => 28639445,
-        'notes' => 'Staff meal allowance · sound for new tasks · new menu'],
+    'app_release' => ['version' => '1.7.0', 'build' => 10, 'bytes' => 28763660,
+        'notes' => 'New Sufra Food logo, app icon and green colours'],
 
     /*
     | Feature catalogue. Super Admin switches each one OFF / PILOT / ON.

@@ -26,14 +26,14 @@
   {{-- lines + actions that take quantities --}}
   @php($qtyAction = collect(['accept','dispatch','receive','update-draft'])->first(fn($a)=>in_array($a,$A)))
   <form method="post" action="{{ $qtyAction ? route('req.action', [$req, $qtyAction]) : '#' }}" class="card overflow-x-auto">@csrf
-    <table class="t"><tr><th>Item</th><th>Requested</th><th>Approved</th><th>Sent</th><th>Received</th>@if(in_array('accept',$A) || in_array('shortage',$A))<th>Stock at {{ $data['to'] }}</th>@endif @if($qtyAction)<th class="bg-orange-50">{{ ucfirst(str_replace('-',' ',$qtyAction)) }} qty</th>@endif</tr>
+    <table class="t"><tr><th>Item</th><th>Requested</th><th>Approved</th><th>Sent</th><th>Received</th>@if(in_array('accept',$A) || in_array('shortage',$A))<th>Stock at {{ $data['to'] }}</th>@endif @if($qtyAction)<th class="bg-brand-50">{{ ucfirst(str_replace('-',' ',$qtyAction)) }} qty</th>@endif</tr>
     @foreach($data['lines'] as $l)
       <tr><td class="font-medium">{{ $l['name'] }} <span class="text-xs text-slate-400">{{ $l['unit'] }}</span>@if($l['note'])<div class="text-xs text-slate-400">{{ $l['note'] }}</div>@endif</td>
       <td>{{ $U::q($l['qty_requested']) }}</td><td>{{ $l['qty_approved'] !== null ? $U::q($l['qty_approved']) : '' }}</td><td>{{ $l['qty_sent'] !== null ? $U::q($l['qty_sent']) : '' }}</td><td>{{ $l['qty_received'] !== null ? $U::q($l['qty_received']) : '' }}</td>
       @if(in_array('accept',$A) || in_array('shortage',$A))<td class="{{ $l['stock_at_fulfiller'] !== null && $l['stock_at_fulfiller'] < $l['qty_requested'] ? 'text-red-600 font-semibold' : '' }}">{{ $l['stock_at_fulfiller'] !== null ? $U::q($l['stock_at_fulfiller']) : '' }}</td>@endif
       @if($qtyAction)
         @php($default = match($qtyAction){ 'accept' => $l['stock_at_fulfiller'] !== null && !in_array($req->type,['REPAIR','FOOD_ORDER']) ? min($l['qty_requested'], max(0,$l['stock_at_fulfiller'])) : $l['qty_requested'], 'dispatch' => $l['qty_approved'] ?? $l['qty_requested'], 'receive' => $l['qty_sent'] ?? $l['qty_approved'] ?? $l['qty_requested'], default => $l['qty_requested'] })
-        <td class="bg-orange-50"><input type="number" step="any" min="0" name="qtys[{{ $l['id'] }}]" value="{{ $U::q($default) }}" class="inp !w-28 !py-1"></td>
+        <td class="bg-brand-50"><input type="number" step="any" min="0" name="qtys[{{ $l['id'] }}]" value="{{ $U::q($default) }}" class="inp !w-28 !py-1"></td>
       @endif</tr>
     @endforeach
     </table>
@@ -115,7 +115,7 @@
   @endif
   @if($data['dispatch'])<div class="card p-4 text-sm"><div class="font-semibold mb-1">🚚 {{ $data['dispatch']['number'] }}</div>{{ $data['dispatch']['driver'] ?? 'internal' }} · {{ $data['dispatch']['vehicle'] }} {!! $U::badge($data['dispatch']['status']) !!}</div>@endif
   <div class="card p-4"><div class="font-semibold mb-2">Timeline</div>
-    @foreach($data['history'] as $h)<div class="relative pl-4 pb-3 border-l-2 border-orange-200 text-sm"><span class="absolute -left-[5px] top-1 w-2 h-2 rounded-full bg-orange-500"></span>{!! $U::badge($h['status']) !!} <span class="text-xs text-slate-500">{{ $h['at'] }}</span><div class="text-xs">{{ $h['by'] }} {{ $h['note'] ? '· '.$h['note'] : '' }}</div></div>@endforeach
+    @foreach($data['history'] as $h)<div class="relative pl-4 pb-3 border-l-2 border-brand-200 text-sm"><span class="absolute -left-[5px] top-1 w-2 h-2 rounded-full bg-brand-500"></span>{!! $U::badge($h['status']) !!} <span class="text-xs text-slate-500">{{ $h['at'] }}</span><div class="text-xs">{{ $h['by'] }} {{ $h['note'] ? '· '.$h['note'] : '' }}</div></div>@endforeach
   </div>
 </div>
 </div>

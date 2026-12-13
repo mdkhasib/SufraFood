@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'i18n.dart';
 
-const brand = Color(0xFFEA580C);
+const brand = Color(0xFF0F6A46); // the dark green of the Sufra Food logo
 
 String tk(dynamic n) => '৳${NumberFormat('#,##0', 'en').format(num.tryParse('$n') ?? 0)}';
 String qty(dynamic n) {

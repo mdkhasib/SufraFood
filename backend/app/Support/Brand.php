@@ -2,11 +2,17 @@
 
 namespace App\Support;
 
+use App\Models\Location;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 /** Company identity used on bills, the web panel, the app and the download guide. */
 class Brand
 {
+    /** the two greens of the logo as a Tailwind scale: light up to 500, dark from 600 */
+    public const PALETTE = [50 => '#f1faea', 100 => '#e1f4d4', 200 => '#c5eaab', 300 => '#9edc6f', 400 => '#7bd045',
+        500 => '#5ec41c', 600 => '#0f6a46', 700 => '#0b5438', 800 => '#08402c', 900 => '#052b1e'];
+
     public static function name(): string
     {
         return (string) Features::setting('company.name', 'Sufra Food Ltd');
@@ -30,28 +36,73 @@ class Brand
         return rtrim($base ?? request()->getSchemeAndHttpHost(), '/').'/storage/'.$p.'?v='.substr(md5($p), 0, 6);
     }
 
-    /** Absolute URL of the uploaded logo, or null when none is set. */
-    public static function logoUrl(?string $base = null): ?string
+    /** Absolute URL of the logo (icon and name): the uploaded one, else the built-in Sufra Food logo. */
+    public static function logoUrl(?string $base = null): string
     {
-        $p = static::logoPath();
-        if (! $p) {
-            return null;
-        }
-        $base = rtrim($base ?? request()->getSchemeAndHttpHost(), '/');
-
-        return $base.'/storage/'.$p.'?v='.substr(md5($p), 0, 6);
+        return static::fileUrl(static::logoPath(), $base) ?? static::builtInUrl('logo.png', $base);
     }
 
-    /** Logo as a data: URI, so the bill prints even if the printer PC is offline from /storage. */
-    public static function logoData(): ?string
+    /** For small square places: the uploaded logo, else the built-in icon alone. */
+    public static function iconUrl(?string $base = null): string
     {
-        $p = static::logoPath();
+        return static::fileUrl(static::logoPath(), $base) ?? static::builtInUrl('icon.png', $base);
+    }
+
+    private static function builtInUrl(string $file, ?string $base = null): string
+    {
+        return rtrim($base ?? request()->getSchemeAndHttpHost(), '/').'/img/brand/'.$file.'?v='.substr(md5_file(public_path('img/brand/'.$file)), 0, 6);
+    }
+
+    /** The branch's own bill logo, when it has one. */
+    public static function branchLogoPath(?Location $branch): ?string
+    {
+        $p = (string) $branch?->bill_logo;
+
+        return $p !== '' && Storage::disk('public')->exists($p) ? $p : null;
+    }
+
+    /**
+     * Bill logo as a data: URI, so it prints even if the printer PC is offline:
+     * the branch's own, else the company's, else the built-in all-black version.
+     */
+    public static function logoData(?Location $branch = null): string
+    {
+        $p = static::branchLogoPath($branch) ?? static::logoPath();
         if (! $p) {
-            return null;
+            return 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('img/brand/logo-print.png')));
         }
         $mime = Storage::disk('public')->mimeType($p) ?: 'image/png';
 
         return 'data:'.$mime.';base64,'.base64_encode(Storage::disk('public')->get($p));
+    }
+
+    /**
+     * Store an uploaded logo, scaled down to what a bill printer can use. A big picture would be too heavy
+     * to keep in the POS browser for offline bills.
+     */
+    public static function storeLogo(UploadedFile $file): string
+    {
+        $size = @getimagesize($file->getRealPath());
+        if (function_exists('imagecreatefromstring') && $size && ($size[0] > 600 || $size[1] > 600)) {
+            $src = @imagecreatefromstring(file_get_contents($file->getRealPath()));
+            if ($src) {
+                $k = 600 / max($size[0], $size[1]);
+                $w = max(1, (int) round($size[0] * $k));
+                $h = max(1, (int) round($size[1] * $k));
+                $out = imagecreatetruecolor($w, $h);
+                imagealphablending($out, false);
+                imagesavealpha($out, true);
+                imagecopyresampled($out, $src, 0, 0, 0, 0, $w, $h, $size[0], $size[1]);
+                ob_start();
+                imagepng($out, null, 9);
+                $path = 'branding/'.\Illuminate\Support\Str::random(40).'.png';
+                Storage::disk('public')->put($path, ob_get_clean());
+
+                return $path;
+            }
+        }
+
+        return $file->store('branding', 'public');
     }
 
     /** First letters for the fallback badge, e.g. "Sufra Food Ltd" → "সু" when a Bangla name exists, else "SF". */

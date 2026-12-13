@@ -349,5 +349,10 @@
     "Branch QR code too (customer picks the table number)": "শাখার কিউআর কোডও (কাস্টমার টেবিল নম্বর বাছবেন)",
     "Ask the customer for a phone number before ordering": "অর্ডারের আগে কাস্টমারের ফোন নম্বর চাওয়া হবে",
     "Max portions in one QR order (stops prank orders)": "এক কিউআর অর্ডারে সর্বোচ্চ পরিমাণ (ভুয়া অর্ডার ঠেকাতে)",
-    "Welcome line on the QR menu": "কিউআর মেনুর স্বাগত লাইন"
+    "Welcome line on the QR menu": "কিউআর মেনুর স্বাগত লাইন",
+    "Bill logo, branch by branch": "বিলের লোগো, শাখা অনুযায়ী",
+    "A branch with its own logo prints it on its POS bills. The others print the company logo above. Choose the file, then press Save.": "যে শাখার নিজের লোগো আছে, তার POS বিলে সেটি ছাপা হয়। বাকি শাখায় উপরের কোম্পানি লোগো ছাপা হয়। ফাইল বেছে নিয়ে সেভ চাপুন।",
+    "company logo": "কোম্পানি লোগো",
+    "See bill": "বিল দেখুন",
+    "The Sufra Food logo is used unless you upload another (max 2 MB). Bills print it in black & white.": "অন্য লোগো আপলোড না করলে সুফরা ফুডের লোগো ব্যবহার হয় (সর্বোচ্চ ২ MB)। বিলে সাদা-কালো ছাপা হয়।"
 }

@@ -7,18 +7,19 @@
 <title>@yield('title', 'Dashboard') · Sufra GroupOps</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+@include('partials.icons')
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 <script>
 tailwind.config = { theme: { extend: {
   fontFamily: { sans: ['Inter', 'Hind Siliguri', 'system-ui', 'sans-serif'] },
-  colors: { brand: { 50:'#fff7ed',100:'#ffedd5',200:'#fed7aa',500:'#f97316',600:'#ea580c',700:'#c2410c',800:'#9a3412',900:'#7c2d12' } }
+  colors: { brand: @json(\App\Support\Brand::PALETTE) }
 } } }
 </script>
 <style>
   [x-cloak]{display:none!important}
   .btn{display:inline-flex;align-items:center;gap:.35rem;border-radius:.5rem;padding:.45rem .85rem;font-size:.875rem;font-weight:600;transition:.15s}
-  .btn-primary{background:#ea580c;color:#fff}.btn-primary:hover{background:#c2410c}
+  .btn-primary{background:#0f6a46;color:#fff}.btn-primary:hover{background:#08402c}
   .btn-dark{background:#1f2937;color:#fff}.btn-dark:hover{background:#111827}
   .btn-light{background:#fff;color:#374151;border:1px solid #e5e7eb}.btn-light:hover{background:#f9fafb}
   .btn-green{background:#16a34a;color:#fff}.btn-green:hover{background:#15803d}
@@ -26,12 +27,12 @@ tailwind.config = { theme: { extend: {
   .btn-sm{padding:.25rem .55rem;font-size:.78rem}
   .card{background:#fff;border:1px solid #eef0f3;border-radius:.85rem;box-shadow:0 1px 2px rgba(0,0,0,.03)}
   .inp{width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.45rem .65rem;font-size:.875rem;background:#fff}
-  .inp:focus{outline:2px solid #fdba74;border-color:#f97316}
+  .inp:focus{outline:2px solid #9edc6f;border-color:#5ec41c}
   .lbl{display:block;font-size:.75rem;font-weight:600;color:#4b5563;margin-bottom:.2rem}
   table.t{width:100%;font-size:.85rem}
   table.t th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:#6b7280;background:#f9fafb;padding:.55rem .7rem;border-bottom:1px solid #eef0f3}
   table.t td{padding:.55rem .7rem;border-bottom:1px solid #f3f4f6;vertical-align:top}
-  table.t tr:hover td{background:#fffbf5}
+  table.t tr:hover td{background:#f7fcf3}
   .badge{display:inline-block;border-radius:999px;padding:.08rem .5rem;font-size:.7rem;font-weight:600;white-space:nowrap}
 </style>
 @stack('head')
@@ -41,21 +42,20 @@ tailwind.config = { theme: { extend: {
 @php($menu = \App\Support\Menu::for($me))
 @php($unread = \App\Models\AppNotification::where('user_id', $me->id)->whereNull('read_at')->count())
 <div class="min-h-screen flex">
-  <aside id="side-menu" class="fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-200 transform transition md:translate-x-0 overflow-y-auto" :class="side ? 'translate-x-0' : '-translate-x-full'">
-    <div class="px-5 py-4 border-b border-slate-800">
+  <aside id="side-menu" class="fixed inset-y-0 left-0 z-40 w-64 bg-brand-800 text-slate-100 transform transition md:translate-x-0 overflow-y-auto" :class="side ? 'translate-x-0' : '-translate-x-full'">
+    <div class="px-5 py-4 border-b border-brand-700">
       <div class="flex items-center gap-2">
-        @php($brandLogo = \App\Support\Brand::logoUrl())
-        @if($brandLogo)<img src="{{ $brandLogo }}" class="h-9 w-9 rounded-xl object-contain bg-white p-0.5" alt="">@else<div class="h-9 w-9 rounded-xl bg-brand-600 grid place-items-center font-bold text-white">{{ \App\Support\Brand::initials() }}</div>@endif
-        <div><div class="font-bold text-white leading-tight">Sufra GroupOps</div><div class="text-[11px] text-slate-400">{{ \App\Support\Features::setting('company.name') }}</div></div>
+        <img src="{{ \App\Support\Brand::iconUrl() }}" class="h-10 w-10 object-contain" alt="">
+        <div><div class="font-bold text-white leading-tight">Sufra GroupOps</div><div class="text-[11px] text-brand-200">{{ \App\Support\Features::setting('company.name') }}</div></div>
       </div>
     </div>
     <nav class="px-3 py-3 space-y-4 text-sm">
       @foreach($menu as $group => $items)
         <div>
-          <div class="px-2 mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{{ __($group) }}</div>
+          <div class="px-2 mb-1 text-[10px] font-semibold uppercase tracking-wider text-brand-300/70">{{ __($group) }}</div>
           @foreach($items as $it)
             @php($url = \App\Support\Menu::url($it[1]))
-            <a href="{{ $url }}" @if(url()->current() === $url) data-active @endif class="flex items-center justify-between rounded-lg px-2 py-1.5 {{ url()->current() === $url ? 'bg-brand-600 text-white' : 'hover:bg-slate-800' }}">
+            <a href="{{ $url }}" @if(url()->current() === $url) data-active @endif class="flex items-center justify-between rounded-lg px-2 py-1.5 {{ url()->current() === $url ? 'bg-brand-500 text-brand-900 font-semibold' : 'hover:bg-brand-700' }}">
               <span>{{ __($it[0]) }}</span>
               @if($it[1] === 'notifications' && $unread)<span class="badge bg-red-500 text-white">{{ $unread }}</span>@endif
             </a>

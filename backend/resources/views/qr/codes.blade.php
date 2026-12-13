@@ -24,7 +24,7 @@
 <div class="qr-grid grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
   @foreach($tables as $t)
     <div class="qr-card card p-4 text-center {{ $t->active ? '' : 'opacity-50' }}">
-      <div class="text-xs text-slate-500">{{ $brand }} · {{ $branch->name }}</div>
+      <div class="text-xs text-slate-500"><img src="{{ \App\Support\Brand::iconUrl() }}" class="inline h-4 w-4 object-contain align-text-bottom" alt=""> {{ $brand }} · {{ $branch->name }}</div>
       <div class="text-3xl font-black mt-1">{{ __('Table') }} {{ $t->name }}</div>
       <div class="qr inline-block bg-white p-2 mt-2" data-url="{{ $base }}/t/{{ $t->qr_token }}"></div>
       <div class="font-semibold mt-1">📱 {{ __('Scan to see the menu & order') }}</div>
@@ -38,7 +38,7 @@
   @endforeach
   @if((int) \App\Support\Features::setting('qr.branch_qr', 1) && $branch->qr_token)
     <div class="qr-card card p-4 text-center border-2 border-dashed">
-      <div class="text-xs text-slate-500">{{ $brand }}</div>
+      <div class="text-xs text-slate-500"><img src="{{ \App\Support\Brand::logoUrl() }}" class="h-10 max-w-[180px] mx-auto object-contain" alt="{{ $brand }}"></div>
       <div class="text-2xl font-black mt-1">{{ $branch->name }}</div>
       <div class="qr inline-block bg-white p-2 mt-2" data-url="{{ $base }}/b/{{ $branch->qr_token }}"></div>
       <div class="font-semibold mt-1">📱 {{ __('Scan, choose your table, order') }}</div>

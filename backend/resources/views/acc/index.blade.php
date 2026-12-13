@@ -7,7 +7,7 @@
   <div class="card overflow-x-auto lg:col-span-2"><div class="px-4 py-2 border-b font-semibold">💰 Cash · Bank · MFS · Petty · Drawers</div><table class="t">
   <tr><th>Account</th><th>Type</th><th>Location / custodian</th><th class="text-right">Balance</th></tr>
   @foreach($money as $x)<tr><td>{{ $x['m']->name }}</td><td>{!! $U::badge($x['m']->type) !!}</td><td class="text-xs">{{ $x['m']->location?->name }} {{ $x['m']->custodian ? '· '.$x['m']->custodian->name : '' }}</td><td class="text-right font-semibold {{ $x['bal'] < 0 ? 'text-red-600' : '' }}">{{ $U::tk($x['bal'], 2) }}</td></tr>@endforeach
-  <tr class="bg-orange-50 font-bold"><td colspan="3">Total</td><td class="text-right">{{ $U::tk($money->sum('bal'), 2) }}</td></tr>
+  <tr class="bg-brand-50 font-bold"><td colspan="3">Total</td><td class="text-right">{{ $U::tk($money->sum('bal'), 2) }}</td></tr>
   </table></div>
   <div class="space-y-4">
     <div class="card p-4"><div class="text-xs text-slate-500">Inventory value (all locations, last cost)</div><div class="text-2xl font-bold">{{ $U::tk($stockValue) }}</div></div>

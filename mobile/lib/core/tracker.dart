@@ -42,6 +42,7 @@ class Tracker {
           notificationTitle: 'Sufra GroupOps · on duty',
           notificationText: 'Sharing your location with your branch while you are checked in',
           notificationChannelName: 'On-duty location',
+          notificationIcon: AndroidResource(name: 'ic_stat_sufra', defType: 'drawable'),
           enableWakeLock: true,
           setOngoing: true,
         ),

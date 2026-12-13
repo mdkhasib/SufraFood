@@ -108,7 +108,7 @@ class DecemberUpgradeTest extends GroupOpsTestCase
         $this->setting('requisitions.warehouse_hub', 1);
         $firni = Item::where('code', 'SF-008')->firstOrFail();
         StockService::move($this->loc('CK')->id, $firni->id, 200, 'OPENING');
-        $this->actingAs($this->u('E-2001'))->post(route('req.store'), ['type' => 'FOOD_ORDER', 'needed_by' => now()->addHour()->format('Y-m-d H:i'), 'lines' => [['item_id' => $firni->id, 'qty' => 20]]]);
+        $this->actingAs($this->u('E-2001'))->post(route('req.store'), ['type' => 'FOOD_ORDER', 'needed_by' => today()->setTime(23, 59)->format('Y-m-d H:i'), 'lines' => [['item_id' => $firni->id, 'qty' => 20]]]);
         $req = Requisition::where('type', 'FOOD_ORDER')->where('from_location_id', $this->loc('BR-GUL')->id)->latest('id')->firstOrFail();
         $this->assertSame($this->loc('WH')->id, $req->to_location_id); // lands at the warehouse
         $this->assertSame('SENT_TO_FULFILLER', $req->status);

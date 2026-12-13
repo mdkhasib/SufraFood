@@ -2,7 +2,7 @@
 @section('title', __('My referral sales'))
 @section('content')
 <div class="grid lg:grid-cols-3 gap-4 mb-4">
-  <div class="rounded-2xl p-5 text-white" style="background:linear-gradient(135deg,#7c2d12,#ea580c)">
+  <div class="rounded-2xl p-5 text-white" style="background:linear-gradient(135deg,#052b1e,#0f6a46)">
     <div class="text-xs uppercase tracking-wider opacity-80">{{ $typeName }}</div>
     <div class="text-xl font-bold mt-1">{{ $u->name }}</div>
     <div class="font-mono">{{ $u->phone }}</div>

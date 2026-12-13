@@ -7,10 +7,10 @@
 <style>
   body { margin: 0; font-family: Inter, 'Hind Siliguri', sans-serif; background: #f1f5f9; color: #0f172a; }
   .bar { padding: 10px; background: #0f172a; color: #fff; display: flex; gap: 10px; align-items: center; font-size: 13px; }
-  .bar button { background: #ea580c; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+  .bar button { background: #0f6a46; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
   .sheet { display: flex; flex-wrap: wrap; gap: 5mm; padding: 8mm; }
   /* bank-card size 85.6 × 54 mm */
-  .card { width: 85.6mm; height: 54mm; box-sizing: border-box; border-radius: 3.5mm; background: linear-gradient(135deg, #7c2d12, #ea580c); color: #fff; padding: 4mm; display: flex; gap: 3mm; overflow: hidden; position: relative; }
+  .card { width: 85.6mm; height: 54mm; box-sizing: border-box; border-radius: 3.5mm; background: linear-gradient(135deg, #052b1e, #0f6a46); color: #fff; padding: 4mm; display: flex; gap: 3mm; overflow: hidden; position: relative; }
   .l { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .co { font-weight: 700; font-size: 12px; letter-spacing: .4px; display: flex; align-items: center; gap: 2mm; }
   .co img { height: 7mm; width: 7mm; object-fit: contain; background: #fff; border-radius: 1.5mm; }
@@ -30,7 +30,7 @@
   @foreach($list as $m)
     <div class="card">
       <div class="l">
-        <div class="co">@if(\App\Support\Brand::logoUrl())<img src="{{ \App\Support\Brand::logoUrl() }}" alt="">@endif {{ \App\Support\Brand::name() }}</div>
+        <div class="co"><img src="{{ \App\Support\Brand::iconUrl() }}" alt=""> {{ \App\Support\Brand::name() }}</div>
         <div class="ty">{{ $types[$m->member_type] ?? $m->member_type }}</div>
         <div class="nm">{{ $m->name }}</div>
         <div class="ph">{{ $m->phone }}</div>

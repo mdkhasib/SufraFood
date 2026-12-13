@@ -3,7 +3,7 @@
   $paper = (string) $S('receipt.paper', '80');
   $width = ['58' => '48mm', '80' => '72mm', 'A5' => '140mm'][$paper] ?? '72mm';
   $font = max(8, min(20, (int) $S('receipt.font_size', 12)));
-  $logo = (int) $S('receipt.show_logo', 1) ? \App\Support\Brand::logoData() : null;
+  $logo = (int) $S('receipt.show_logo', 1) ? \App\Support\Brand::logoData($o->location) : null;
   $copies = ($preview ?? false) ? 1 :max(1, min(2, (int) $S('receipt.copies', 1)));
   $unpaid = $o->status !== 'PAID';
   $title = $unpaid ? __('BILL · not paid yet') : ($S('receipt.title') ?: 'INVOICE');

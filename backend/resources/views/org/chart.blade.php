@@ -14,7 +14,7 @@
   .org li:first-child::after{border-radius:8px 0 0 0}
   .org ul ul::before{content:'';position:absolute;top:0;left:50%;border-left:2px solid #cbd5e1;width:0;height:22px}
   .org > ul{padding-top:0}
-  .org-hit{outline:3px solid #f97316;outline-offset:2px}
+  .org-hit{outline:3px solid #5ec41c;outline-offset:2px}
   .org-drop{outline:3px dashed #16a34a;outline-offset:3px}
   .org-card[draggable]{cursor:grab}
 </style>
@@ -27,7 +27,7 @@
     <form class="flex gap-2"><input type="hidden" name="view" value="{{ $view }}">
       <select name="location_id" class="inp !py-1.5 !w-auto" onchange="this.form.submit()"><option value="">{{ __('Whole company') }}</option>@foreach($locations as $l)<option value="{{ $l->id }}" @selected($loc==$l->id)>{{ $l->name }}</option>@endforeach</select></form>
   @endif
-  @if($rootUser)<a href="{{ route('org', ['view'=>$view]) }}" class="badge bg-orange-100 text-orange-800">{{ __('Showing under') }} {{ $rootUser->name }} &times;</a>@endif
+  @if($rootUser)<a href="{{ route('org', ['view'=>$view]) }}" class="badge bg-brand-100 text-brand-800">{{ __('Showing under') }} {{ $rootUser->name }} &times;</a>@endif
   <input id="orgq" class="inp !py-1.5 !w-56" placeholder="{{ __('Find a person or team…') }}" oninput="orgFind(this.value)">
   @if($view==='chart')
     <div class="flex gap-1 ml-auto text-sm"><button type="button" class="btn btn-light btn-sm" onclick="orgZoom(-0.1)">−</button><button type="button" class="btn btn-light btn-sm" onclick="orgZoom(0)">100%</button><button type="button" class="btn btn-light btn-sm" onclick="orgZoom(0.1)">+</button></div>

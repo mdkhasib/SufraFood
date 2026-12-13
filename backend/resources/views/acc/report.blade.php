@@ -17,7 +17,7 @@
     <tr><th colspan="2">Expenses</th></tr>@foreach($data['exp'] as $x) @if($x['bal'])<tr><td>{{ $x['a']->name }}</td><td class="text-right">{{ $U::tk($x['bal'],2) }}</td></tr>@endif @endforeach
     <tr class="font-bold"><td>Total expenses</td><td class="text-right">{{ $U::tk($data['exp']->sum('bal'),2) }}</td></tr>
     @php($np = $data['inc']->sum('bal') - $data['exp']->sum('bal'))
-    <tr class="text-lg font-bold {{ $np >= 0 ? 'text-green-700' : 'text-red-600' }} bg-orange-50"><td>Net profit</td><td class="text-right">{{ $U::tk($np,2) }}</td></tr>
+    <tr class="text-lg font-bold {{ $np >= 0 ? 'text-green-700' : 'text-red-600' }} bg-brand-50"><td>Net profit</td><td class="text-right">{{ $U::tk($np,2) }}</td></tr>
   </table></div>
   <div class="card p-4"><div class="font-semibold mb-2">By location (cost centre)</div><table class="t">
     <tr><th>Location</th><th class="text-right">Income</th><th class="text-right">Expense</th><th class="text-right">Profit</th></tr>
@@ -27,7 +27,7 @@
 @elseif($report==='tb')
 <div class="card overflow-x-auto"><table class="t"><tr><th>Code</th><th>Account</th><th class="text-right">Debit</th><th class="text-right">Credit</th></tr>
 @foreach($data['rows'] as $x)<tr><td>{{ $x['a']->code }}</td><td>{{ $x['a']->name }}</td><td class="text-right">{{ number_format($x['dr'],2) }}</td><td class="text-right">{{ number_format($x['cr'],2) }}</td></tr>@endforeach
-<tr class="font-bold bg-orange-50"><td colspan="2">Total {{ abs($data['rows']->sum('dr') - $data['rows']->sum('cr')) < 0.01 ? '✓ balanced' : '✗ NOT balanced' }}</td><td class="text-right">{{ number_format($data['rows']->sum('dr'),2) }}</td><td class="text-right">{{ number_format($data['rows']->sum('cr'),2) }}</td></tr></table></div>
+<tr class="font-bold bg-brand-50"><td colspan="2">Total {{ abs($data['rows']->sum('dr') - $data['rows']->sum('cr')) < 0.01 ? '✓ balanced' : '✗ NOT balanced' }}</td><td class="text-right">{{ number_format($data['rows']->sum('dr'),2) }}</td><td class="text-right">{{ number_format($data['rows']->sum('cr'),2) }}</td></tr></table></div>
 @elseif($report==='bs')
 @php($g = $data['rows']->groupBy(fn($x)=>$x['a']->type))
 <div class="grid lg:grid-cols-2 gap-4">

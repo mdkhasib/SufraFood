@@ -47,8 +47,8 @@
         <div class="flex justify-between text-xl font-bold border-t pt-1"><span>{{ __('Total') }}</span><span x-text="'৳'+total().toFixed(2)"></span></div>
       </div>
       <div class="mt-3 grid grid-cols-2 gap-2 text-sm">
-        <label class="rounded-lg border p-2 flex items-center gap-2 cursor-pointer" :class="mode==='COD' ? 'border-brand-600 bg-orange-50' : ''"><input type="radio" value="COD" x-model="mode"> 💵 {{ __('Cash on delivery') }}</label>
-        <label class="rounded-lg border p-2 flex items-center gap-2 cursor-pointer" :class="mode==='PREPAID' ? 'border-brand-600 bg-orange-50' : ''" @if($methods->isEmpty()) title="{{ __('No online payment methods') }}" @endif><input type="radio" value="PREPAID" x-model="mode" @disabled($methods->isEmpty())> 📱 {{ __('Already paid') }}</label>
+        <label class="rounded-lg border p-2 flex items-center gap-2 cursor-pointer" :class="mode==='COD' ? 'border-brand-600 bg-brand-50' : ''"><input type="radio" value="COD" x-model="mode"> 💵 {{ __('Cash on delivery') }}</label>
+        <label class="rounded-lg border p-2 flex items-center gap-2 cursor-pointer" :class="mode==='PREPAID' ? 'border-brand-600 bg-brand-50' : ''" @if($methods->isEmpty()) title="{{ __('No online payment methods') }}" @endif><input type="radio" value="PREPAID" x-model="mode" @disabled($methods->isEmpty())> 📱 {{ __('Already paid') }}</label>
       </div>
       <div class="flex gap-1 mt-2" x-show="mode==='PREPAID'" x-cloak>
         <select x-model="pm" class="inp !py-1">@foreach($methods as $m)<option value="{{ $m->id }}">{{ $m->name }}</option>@endforeach</select>

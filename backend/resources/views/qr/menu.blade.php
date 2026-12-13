@@ -1,5 +1,5 @@
 @php($brand = \App\Support\Brand::name())
-@php($logo = \App\Support\Brand::logoUrl())
+@php($logo = \App\Support\Brand::iconUrl())
 <!doctype html>
 <html lang="en">
 <head>
@@ -9,21 +9,22 @@
 <title>Table {{ $t->name }} · {{ $t->location->name }}</title>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+@include('partials.brand')
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 <style>body{font-family:Inter,'Hind Siliguri',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}[x-cloak]{display:none!important}.no-scrollbar::-webkit-scrollbar{display:none}</style>
 </head>
-<body class="bg-orange-50/40 text-slate-800" x-data="qrMenu()" x-init="init()">
+<body class="bg-brand-50/40 text-slate-800" x-data="qrMenu()" x-init="init()">
 <div class="max-w-xl mx-auto pb-36">
   {{-- header --}}
   <div class="bg-white px-4 pt-4 pb-3 border-b sticky top-0 z-20">
     <div class="flex items-center gap-3">
-      @if($logo)<img src="{{ $logo }}" class="h-11 w-11 rounded-xl object-contain border bg-white" alt="">@else<div class="h-11 w-11 rounded-xl bg-orange-600 text-white grid place-items-center font-bold">{{ \App\Support\Brand::initials() }}</div>@endif
+      <img src="{{ $logo }}" class="h-11 w-11 object-contain" alt="">
       <div class="min-w-0"><div class="font-bold leading-tight">{{ $brand }}</div><div class="text-xs text-slate-500">{{ $t->location->name }}</div></div>
       <div class="ml-auto rounded-xl bg-slate-900 text-white px-3 py-1.5 text-center leading-tight"><div class="text-[10px] uppercase tracking-wide opacity-70">Table</div><div class="font-bold text-lg">{{ $t->name }}</div></div>
     </div>
     <div class="flex gap-2 overflow-x-auto no-scrollbar mt-3 -mx-1 px-1">
-      <button class="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold" :class="cat==='' ? 'bg-orange-600 text-white' : 'bg-slate-100'" @click="cat=''">All</button>
-      <template x-for="c in cats" :key="c"><button class="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold" :class="cat===c ? 'bg-orange-600 text-white' : 'bg-slate-100'" @click="cat=c" x-text="c"></button></template>
+      <button class="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold" :class="cat==='' ? 'bg-brand-600 text-white' : 'bg-slate-100'" @click="cat=''">All</button>
+      <template x-for="c in cats" :key="c"><button class="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold" :class="cat===c ? 'bg-brand-600 text-white' : 'bg-slate-100'" @click="cat=c" x-text="c"></button></template>
     </div>
   </div>
 
@@ -63,15 +64,15 @@
     <template x-for="m in menu.filter(m => !cat || m.category===cat)" :key="m.id">
       <div class="rounded-2xl bg-white border overflow-hidden flex flex-col">
         <template x-if="m.img"><img :src="m.img" class="w-full aspect-[4/3] object-cover bg-slate-100" alt="" loading="lazy"></template>
-        <template x-if="!m.img"><div class="w-full aspect-[4/3] bg-gradient-to-br from-orange-100 to-amber-50 grid place-items-center text-4xl">🍛</div></template>
+        <template x-if="!m.img"><div class="w-full aspect-[4/3] bg-gradient-to-br from-brand-100 to-amber-50 grid place-items-center text-4xl">🍛</div></template>
         <div class="p-2.5 flex-1 flex flex-col">
           <div class="font-semibold text-sm leading-tight" x-text="m.name"></div>
           <div class="text-xs text-slate-400" x-text="m.name_bn"></div>
           <div class="mt-auto pt-2 flex items-center">
-            <b class="text-orange-700" x-text="'৳'+fmt(m.price, 0)"></b>
+            <b class="text-brand-700" x-text="'৳'+fmt(m.price, 0)"></b>
             @if($cfg['order'])
-            <button x-show="!qty(m.id)" class="ml-auto rounded-full bg-orange-600 text-white w-8 h-8 text-xl leading-none active:scale-90" @click="add(m)">+</button>
-            <div x-show="qty(m.id)" x-cloak class="ml-auto flex items-center gap-2"><button class="rounded-full border w-7 h-7 leading-none" @click="dec(m)">−</button><b x-text="qty(m.id)"></b><button class="rounded-full bg-orange-600 text-white w-7 h-7 leading-none" @click="add(m)">+</button></div>
+            <button x-show="!qty(m.id)" class="ml-auto rounded-full bg-brand-600 text-white w-8 h-8 text-xl leading-none active:scale-90" @click="add(m)">+</button>
+            <div x-show="qty(m.id)" x-cloak class="ml-auto flex items-center gap-2"><button class="rounded-full border w-7 h-7 leading-none" @click="dec(m)">−</button><b x-text="qty(m.id)"></b><button class="rounded-full bg-brand-600 text-white w-7 h-7 leading-none" @click="add(m)">+</button></div>
             @endif
           </div>
         </div>
@@ -83,7 +84,7 @@
 {{-- cart bar --}}
 @if($cfg['order'])
 <div x-show="cart.length" x-cloak class="fixed bottom-0 inset-x-0 z-30 p-3" style="padding-bottom:max(12px, env(safe-area-inset-bottom))">
-  <button class="max-w-xl mx-auto w-full rounded-2xl bg-orange-600 text-white px-4 py-3.5 flex items-center shadow-lg" @click="sheet=true">
+  <button class="max-w-xl mx-auto w-full rounded-2xl bg-brand-600 text-white px-4 py-3.5 flex items-center shadow-lg" @click="sheet=true">
     <span class="rounded-lg bg-white/20 px-2 py-0.5 font-bold" x-text="count()"></span><span class="ml-3 font-semibold">View order</span><span class="ml-auto font-bold" x-text="'৳'+fmt(total())"></span></button>
 </div>
 <div x-show="sheet" x-cloak class="fixed inset-0 z-40 bg-black/40" @click.self="sheet=false">
@@ -92,7 +93,7 @@
     <div class="font-bold text-lg mb-2">Table {{ $t->name }} · your order</div>
     <template x-for="l in cart" :key="l.id"><div class="flex items-center gap-2 py-2 border-b">
       <div class="flex-1"><div class="font-semibold text-sm" x-text="l.name"></div><div class="text-xs text-slate-500" x-text="'৳'+fmt(l.price,0)+' each'"></div></div>
-      <button class="rounded-full border w-7 h-7" @click="dec(l)">−</button><b x-text="l.qty" class="w-5 text-center"></b><button class="rounded-full bg-orange-600 text-white w-7 h-7" @click="add(l)">+</button>
+      <button class="rounded-full border w-7 h-7" @click="dec(l)">−</button><b x-text="l.qty" class="w-5 text-center"></b><button class="rounded-full bg-brand-600 text-white w-7 h-7" @click="add(l)">+</button>
       <div class="w-16 text-right text-sm font-semibold" x-text="'৳'+fmt(l.qty*l.price,0)"></div></div></template>
     <div class="text-sm mt-3 space-y-1">
       <div class="flex justify-between"><span>Subtotal</span><span x-text="'৳'+fmt(sub())"></span></div>
@@ -102,7 +103,7 @@
     </div>
     <textarea x-model="note" rows="2" class="w-full mt-3 rounded-xl border px-3 py-2 text-sm" placeholder="Anything for the kitchen? (less spicy, no onion…)"></textarea>
     @if($cfg['phone'])<input x-model="phone" inputmode="tel" class="w-full mt-2 rounded-xl border px-3 py-2 text-sm" placeholder="Your mobile number *">@endif
-    <button class="w-full mt-3 rounded-2xl bg-orange-600 text-white py-3.5 font-bold text-lg disabled:opacity-50" @click="send()" :disabled="busy || !cart.length" x-text="busy ? 'Sending…' : '🍳 Send to kitchen'"></button>
+    <button class="w-full mt-3 rounded-2xl bg-brand-600 text-white py-3.5 font-bold text-lg disabled:opacity-50" @click="send()" :disabled="busy || !cart.length" x-text="busy ? 'Sending…' : '🍳 Send to kitchen'"></button>
     <div class="text-[11px] text-slate-500 text-center mt-2">You pay at the counter or to the waiter when you finish{{ count($cfg['pay']) ? ' — or by '.collect($cfg['pay'])->pluck('label')->join(' / ').' from this page' : '' }}.</div>
   </div>
 </div>
@@ -113,7 +114,7 @@
     <div class="w-10 h-1.5 bg-slate-200 rounded-full mx-auto mb-3"></div>
     <div class="font-bold text-lg">Pay <span x-text="'৳'+fmt(st.unclaimed,0)"></span> · Table {{ $t->name }}</div>
     <div class="flex gap-2 mt-3">
-      <template x-for="p in cfg.pay" :key="p.key"><button class="flex-1 rounded-xl border-2 py-2 font-bold" :class="payM===p.key ? (p.key==='BKASH' ? 'border-pink-600 bg-pink-50 text-pink-700' : 'border-orange-600 bg-orange-50 text-orange-700') : 'border-slate-200'" @click="payM=p.key" x-text="p.label"></button></template>
+      <template x-for="p in cfg.pay" :key="p.key"><button class="flex-1 rounded-xl border-2 py-2 font-bold" :class="payM===p.key ? (p.key==='BKASH' ? 'border-pink-600 bg-pink-50 text-pink-700' : 'border-brand-600 bg-brand-50 text-brand-700') : 'border-slate-200'" @click="payM=p.key" x-text="p.label"></button></template>
     </div>
     <template x-for="p in cfg.pay.filter(p=>p.key===payM)" :key="'s'+p.key"><div class="text-center mt-3">
       <template x-if="p.qr"><img :src="p.qr" class="mx-auto w-56 h-56 object-contain rounded-xl border bg-white" alt="QR"></template>

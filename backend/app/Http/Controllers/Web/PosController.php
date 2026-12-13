@@ -49,7 +49,7 @@ class PosController extends Controller
     protected static function receiptCfg(?Location $loc): array
     {
         $S = fn ($k, $d = null) => Features::setting($k, $d);
-        $logo = (int) $S('receipt.show_logo', 1) ? \App\Support\Brand::logoData() : null;
+        $logo = (int) $S('receipt.show_logo', 1) ? \App\Support\Brand::logoData($loc) : null;
 
         return [
             'name' => $S('company.name'), 'tagline' => $S('company.tagline'), 'branch' => $loc?->name,

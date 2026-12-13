@@ -1,6 +1,6 @@
 @php
   $server = \App\Support\Brand::serverUrl();
-  $logo = \App\Support\Brand::logoUrl();
+  $logo = \App\Support\Brand::iconUrl();
   $apk = \App\Support\Brand::apkExists();
   $size = \App\Support\Brand::apkSizeMb();
   $dl = url('/download/app');
@@ -15,6 +15,7 @@
 <title>{{ __('Install the app') }} · {{ \App\Support\Brand::name() }}</title>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+@include('partials.brand')
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>body{font-family:Inter,'Hind Siliguri',system-ui,sans-serif}[x-cloak]{display:none!important}</style>
@@ -22,9 +23,9 @@
 <body class="bg-slate-50 text-slate-800" x-data="{copied:false, started:false}">
 <div class="max-w-3xl mx-auto px-4 py-6 md:py-10">
   <div class="flex items-center gap-3 mb-6">
-    @if($logo)<img src="{{ $logo }}" class="h-12 w-12 rounded-xl object-contain bg-white border">@else<div class="h-12 w-12 rounded-xl bg-orange-600 text-white grid place-items-center font-bold text-lg">{{ \App\Support\Brand::initials() }}</div>@endif
+    <img src="{{ $logo }}" class="h-12 w-12 object-contain" alt="">
     <div><div class="text-xl font-bold">{{ __('Install the Sufra GroupOps app') }}</div><div class="text-sm text-slate-500">{{ \App\Support\Brand::name() }} · Android</div></div>
-    <a href="{{ auth()->check() ? route('home') : route('login') }}" class="ml-auto text-sm text-orange-700 font-semibold">{{ auth()->check() ? __('Back to dashboard') : __('Web login') }} →</a>
+    <a href="{{ auth()->check() ? route('home') : route('login') }}" class="ml-auto text-sm text-brand-700 font-semibold">{{ auth()->check() ? __('Back to dashboard') : __('Web login') }} →</a>
   </div>
 
   @if(!$apk)
@@ -35,7 +36,7 @@
         @if($download)<div class="text-green-700 font-semibold mb-1" x-show="started" x-cloak>✓ {{ __('Your download has started.') }}</div>@endif
         <div class="font-semibold">{{ __('Step 1 · Download') }}</div>
         <p class="text-sm text-slate-600 mt-1">{{ __('File') }}: <b>sufra-groupops.apk</b> ({{ $size }} MB). {{ __('If the download did not start, press the button. On a computer, scan the QR code with the phone camera instead.') }}</p>
-        <a href="{{ $dl }}" class="inline-flex mt-3 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-semibold px-4 py-2">⬇ {{ __('Download the app') }}</a>
+        <a href="{{ $dl }}" class="inline-flex mt-3 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold px-4 py-2">⬇ {{ __('Download the app') }}</a>
       </div>
       <div class="text-center"><div id="qr" class="inline-block bg-white p-2 border rounded-lg"></div><div class="text-[11px] text-slate-500 mt-1">{{ __('Scan with the phone') }}</div></div>
     </div>
@@ -51,11 +52,11 @@
     </ol>
   </div>
 
-  <div class="rounded-2xl bg-white border-2 border-orange-300 p-5 mb-5">
+  <div class="rounded-2xl bg-white border-2 border-brand-300 p-5 mb-5">
     <div class="font-semibold">{{ __('Step 3 · Set the server address (one time)') }}</div>
     <p class="text-sm text-slate-600 mt-1">{{ __('On the app’s login screen tap') }} <b>“🖧 {{ __('Server address') }}”</b> {{ __('under the Sign in button and type exactly this:') }}</p>
     <div class="mt-3 flex flex-wrap items-center gap-2">
-      <code id="srv" class="text-lg md:text-2xl font-bold bg-slate-900 text-orange-300 rounded-lg px-4 py-2 break-all">{{ $server }}</code>
+      <code id="srv" class="text-lg md:text-2xl font-bold bg-slate-900 text-brand-300 rounded-lg px-4 py-2 break-all">{{ $server }}</code>
       <button class="rounded-lg border px-3 py-2 text-sm font-semibold" @click="navigator.clipboard?.writeText(@js($server)); copied=true; setTimeout(()=>copied=false,1500)" x-text="copied ? '✓ {{ __('Copied') }}' : '📋 {{ __('Copy') }}'"></button>
     </div>
     <div class="mt-4 grid sm:grid-cols-2 gap-3 text-sm">
@@ -74,9 +75,9 @@
       <div class="font-semibold mb-1">{{ __('How it looks in the app') }}</div>
       <div class="max-w-xs rounded-xl border bg-white p-3 shadow-sm">
         <div class="text-[11px] text-slate-500">🖧 {{ __('Server address') }}</div>
-        <div class="mt-1 rounded border-2 border-orange-500 px-2 py-1.5 font-mono text-sm">{{ $server }}</div>
+        <div class="mt-1 rounded border-2 border-brand-500 px-2 py-1.5 font-mono text-sm">{{ $server }}</div>
         <div class="text-[10px] text-slate-400 mt-1">e.g. http://192.168.110.205:8090</div>
-        <div class="mt-2 rounded bg-orange-600 text-white text-center text-xs py-1.5">{{ __('Test connection') }} → ✓ {{ \App\Support\Brand::name() }}</div>
+        <div class="mt-2 rounded bg-brand-600 text-white text-center text-xs py-1.5">{{ __('Test connection') }} → ✓ {{ \App\Support\Brand::name() }}</div>
       </div>
     </div>
   </div>

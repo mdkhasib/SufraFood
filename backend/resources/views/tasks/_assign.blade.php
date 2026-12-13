@@ -26,9 +26,9 @@
     {{-- who --}}
     <div class="mt-4">
       <template x-if="pid">
-        <div class="rounded-lg border bg-orange-50 px-3 py-2 flex items-center gap-2 text-sm">
+        <div class="rounded-lg border bg-brand-50 px-3 py-2 flex items-center gap-2 text-sm">
           <input type="hidden" name="assignees[]" :value="pid">
-          <span>{{ __('To') }}: <b x-text="pname"></b></span><button type="button" class="ml-auto text-xs text-orange-700 font-semibold" @click="pid=null">{{ __('Change') }}</button>
+          <span>{{ __('To') }}: <b x-text="pname"></b></span><button type="button" class="ml-auto text-xs text-brand-700 font-semibold" @click="pid=null">{{ __('Change') }}</button>
         </div>
       </template>
       <div x-show="!pid">

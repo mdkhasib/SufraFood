@@ -21,9 +21,9 @@
     <div class="card overflow-x-auto" x-show="tab==='{{ $k }}'" @if(!$loop->first) x-cloak @endif>
       <table class="t text-sm">
         <tr><th rowspan="2" class="align-bottom">{{ __('Food') }}</th>
-          <th colspan="2" class="text-center bg-orange-50">👤 {{ $n }} {{ __('himself / herself') }}</th>
+          <th colspan="2" class="text-center bg-brand-50">👤 {{ $n }} {{ __('himself / herself') }}</th>
           <th colspan="2" class="text-center bg-sky-50">👨‍👩‍👧 {{ __('Friends & family of the') }} {{ strtolower($n) }}</th></tr>
-        <tr><th class="text-center bg-orange-50">{{ __('Discount %') }}</th><th class="text-center bg-orange-50">{{ __('Commission %') }}</th>
+        <tr><th class="text-center bg-brand-50">{{ __('Discount %') }}</th><th class="text-center bg-brand-50">{{ __('Commission %') }}</th>
           <th class="text-center bg-sky-50">{{ __('Guest discount %') }}</th><th class="text-center bg-sky-50">{{ __('Member commission %') }}</th></tr>
         @foreach(array_merge([null], $cats->all()) as $c)
           @php($key = $c ?? '_all')

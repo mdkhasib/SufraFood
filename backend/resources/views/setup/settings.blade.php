@@ -6,7 +6,7 @@
   <nav class="card p-2 self-start text-sm">
     @foreach($sections as $title => $rows)
       @php($slug = \Illuminate\Support\Str::slug($title))
-      <button type="button" class="w-full text-left rounded-lg px-3 py-2" :class="tab==='{{ $slug }}' ? 'bg-orange-50 text-orange-800 font-semibold' : 'hover:bg-slate-50'" @click="tab='{{ $slug }}'">{{ __($title) }}</button>
+      <button type="button" class="w-full text-left rounded-lg px-3 py-2" :class="tab==='{{ $slug }}' ? 'bg-brand-50 text-brand-800 font-semibold' : 'hover:bg-slate-50'" @click="tab='{{ $slug }}'">{{ __($title) }}</button>
     @endforeach
     <div class="text-[11px] text-slate-400 px-3 pt-2 border-t mt-2">{{ $super ? __('Company Admins can use this page only if you allow it under Modules & features.') : __('The Super Admin lets Company Admins manage these settings.') }}</div>
   </nav>
@@ -27,10 +27,10 @@
             @elseif($def[1]==='image')
               @php($logo = $k === 'company.logo' ? \App\Support\Brand::logoUrl() : \App\Support\Brand::fileUrl($val))
               <div class="flex items-center gap-3">
-                <div class="h-16 w-16 shrink-0 rounded-xl border bg-slate-50 grid place-items-center overflow-hidden">@if($logo)<img src="{{ $logo }}" class="max-h-16 max-w-16 object-contain">@elseif($k === 'company.logo')<span class="font-bold text-brand-700">{{ \App\Support\Brand::initials() }}</span>@else<span class="text-slate-300 text-xs">none</span>@endif</div>
+                <div class="h-16 w-16 shrink-0 rounded-xl border bg-slate-50 grid place-items-center overflow-hidden">@if($logo)<img src="{{ $logo }}" class="max-h-16 max-w-16 object-contain">@else<span class="text-slate-300 text-xs">none</span>@endif</div>
                 <div class="text-xs space-y-1"><input type="file" name="{{ $name }}" accept="image/png,image/jpeg,image/webp" class="text-sm">
-                  <div class="text-slate-400">{{ $k === 'company.logo' ? __('Square or wide logo, max 2 MB. Bills print it in black & white.') : __('PNG / JPG, max 2 MB.') }}</div>
-                  @if($logo)<label class="flex items-center gap-1 text-red-600"><input type="checkbox" name="{{ $name }}__remove" value="1"> {{ __('Remove') }}</label>@endif</div>
+                  <div class="text-slate-400">{{ $k === 'company.logo' ? __('The Sufra Food logo is used unless you upload another (max 2 MB). Bills print it in black & white.') : __('PNG / JPG, max 2 MB.') }}</div>
+                  @if($logo && ($k !== 'company.logo' || \App\Support\Brand::logoPath()))<label class="flex items-center gap-1 text-red-600"><input type="checkbox" name="{{ $name }}__remove" value="1"> {{ __('Remove') }}</label>@endif</div>
               </div>
             @elseif($def[1]==='select')
               <select name="{{ $name }}" class="inp">@foreach($def[2] as $o=>$l)<option value="{{ $o }}" @selected($val==$o)>{{ __($l) }}</option>@endforeach</select>
@@ -41,6 +41,24 @@
         @endforeach
         </div>
         @if($title === 'Logo & bill (POS)')
+          <div class="mt-5 border-t pt-4">
+            <div class="font-semibold">{{ __('Bill logo, branch by branch') }}</div>
+            <div class="text-xs text-slate-500 mb-2">{{ __('A branch with its own logo prints it on its POS bills. The others print the company logo above. Choose the file, then press Save.') }}</div>
+            <div class="space-y-2">
+              @foreach(\App\Models\Location::where('type', 'BRANCH')->orderBy('name')->get() as $b)
+                @php($own = \App\Support\Brand::branchLogoPath($b))
+                <div class="flex flex-wrap items-center gap-3 rounded-lg border p-2">
+                  <div class="h-12 w-24 shrink-0 rounded-lg border bg-slate-50 grid place-items-center overflow-hidden">@if($own)<img src="{{ \App\Support\Brand::fileUrl($own) }}" class="max-h-12 max-w-24 object-contain" alt="">@else<span class="text-[10px] text-slate-400">{{ __('company logo') }}</span>@endif</div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-semibold">{{ $b->name }}</div>
+                    <input type="file" name="branch_logo[{{ $b->id }}]" accept="image/png,image/jpeg,image/webp" class="text-xs max-w-full">
+                    @if($own)<label class="flex items-center gap-1 text-xs text-red-600"><input type="checkbox" name="branch_logo_remove[{{ $b->id }}]" value="1"> {{ __('Remove') }}</label>@endif
+                  </div>
+                  <a href="{{ route('setup.bill.preview', ['branch' => $b->id]) }}" target="_blank" class="btn btn-light btn-sm">🧾 {{ __('See bill') }}</a>
+                </div>
+              @endforeach
+            </div>
+          </div>
           <div class="mt-5 border-t pt-4">
             <div class="flex items-center gap-2 mb-2"><div class="font-semibold">{{ __('Bill preview') }}</div><span class="text-xs text-slate-500">{{ __('Save to update. Uses the latest paid bill, or a sample.') }}</span>
               <a href="{{ route('setup.bill.preview') }}" target="_blank" class="btn btn-light btn-sm ml-auto">🖨 {{ __('Open & test print') }}</a></div>

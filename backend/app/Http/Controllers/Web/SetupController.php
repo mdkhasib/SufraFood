@@ -166,6 +166,7 @@ class SetupController extends Controller
     public function saveSettings(Request $r)
     {
         abort_unless(Features::canCompanySettings($r->user()), 403, 'Company settings are managed by the Super Admin.');
+        $r->validate(['branch_logo.*' => 'image|mimes:png,jpg,jpeg,webp|max:2048']);
         foreach (self::labels() as $k => $def) {
             if (($def[2] ?? null) === 'super' && ! $r->user()->is_super_admin) {
                 continue;
@@ -176,7 +177,7 @@ class SetupController extends Controller
                     $val = '';
                 } elseif ($r->hasFile($field)) {
                     $r->validate([$field => 'image|mimes:png,jpg,jpeg,webp|max:2048']);
-                    $val = $r->file($field)->store('branding', 'public');
+                    $val = $k === 'company.logo' ? \App\Support\Brand::storeLogo($r->file($field)) : $r->file($field)->store('branding', 'public');
                 } else {
                     continue;
                 }
@@ -208,6 +209,22 @@ class SetupController extends Controller
             }
         }
 
+        // per-branch bill logo (empty = the company logo)
+        foreach (Location::where('type', 'BRANCH')->get() as $l) {
+            $file = $r->file('branch_logo.'.$l->id);
+            if ($file) {
+                $new = \App\Support\Brand::storeLogo($file);
+            } elseif ($r->boolean('branch_logo_remove.'.$l->id)) {
+                $new = null;
+            } else {
+                continue;
+            }
+            if ($l->bill_logo !== $new) {
+                Audit::log('setting.bill_logo', $l, ['bill_logo' => $l->bill_logo], ['bill_logo' => $new]);
+                $l->update(['bill_logo' => $new]);
+            }
+        }
+
         // per-branch rider rate (Home delivery)
         foreach ((array) $r->input('branch_rate', []) as $id => $rate) {
             $l = Location::where('type', 'BRANCH')->find((int) $id);
@@ -234,6 +251,11 @@ class SetupController extends Controller
             $lines = $items->map(fn ($i) => (new \App\Models\PosOrderLine(['qty' => 1, 'price' => $i->sale_price, 'total' => $i->sale_price]))->setRelation('item', $i));
             $o->setRelation('lines', $lines)->setRelation('location', $loc)->setRelation('cashier', $r->user())->setRelation('table', null)
                 ->setRelation('payments', collect([(new \App\Models\PosPayment(['amount' => 913.5]))->setRelation('paymentMethod', new \App\Models\PaymentMethod(['name' => 'Cash']))]));
+        }
+
+        // ?branch=ID shows how that branch's bill looks
+        if ($branch = Location::where('type', 'BRANCH')->find($r->integer('branch'))) {
+            $o->setRelation('location', $branch);
         }
 
         return view('pos.receipt', ['o' => $o, 'preview' => true, 'tendered' => (float) $o->total < 1000 ? 1000 : 0]);

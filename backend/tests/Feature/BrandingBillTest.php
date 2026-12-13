@@ -57,6 +57,54 @@ class BrandingBillTest extends GroupOpsTestCase
         $this->assertSame('', (string) Features::setting('company.logo'));
     }
 
+    public function test_the_sufra_food_logo_is_built_in_until_another_is_uploaded(): void
+    {
+        $this->setting('company.logo', '');
+        $this->assertStringContainsString('/img/brand/logo.png?v=', $this->getJson('/api/branding')->assertOk()->json('logo'));
+        $this->get(route('login'))->assertOk()->assertSee('/img/brand/logo.png', false)->assertSee('/img/brand/favicon.png', false);
+        // bills print the all-black version
+        $this->assertSame('data:image/png;base64,'.base64_encode(file_get_contents(public_path('img/brand/logo-print.png'))), \App\Support\Brand::logoData());
+
+        Storage::fake('public');
+        Storage::disk('public')->put('brand/own.png', 'x');
+        $this->setting('company.logo', 'brand/own.png');
+        $this->assertStringContainsString('/storage/brand/own.png', \App\Support\Brand::logoUrl());
+        $this->assertStringContainsString('/storage/brand/own.png', \App\Support\Brand::iconUrl());
+    }
+
+    public function test_a_branch_can_print_its_own_logo_on_its_bills(): void
+    {
+        Storage::fake('public');
+        $gulshan = \App\Models\Location::where('code', 'BR-GUL')->firstOrFail();
+        $other = \App\Models\Location::where('type', 'BRANCH')->where('id', '!=', $gulshan->id)->firstOrFail();
+        $sa = \App\Models\User::where('is_super_admin', true)->firstOrFail();
+        $o = $this->paidOrder();
+        $company = \App\Support\Brand::logoData();
+
+        // upload for one branch; a big picture is scaled down so offline bills can keep it
+        $this->actingAs($sa)->post(route('setup.settings.save'), ['branch_logo' => [$gulshan->id => UploadedFile::fake()->image('gulshan.png', 1600, 400)]])->assertSessionHas('ok');
+        $path = $gulshan->fresh()->bill_logo;
+        $this->assertNotEmpty($path);
+        Storage::disk('public')->assertExists($path);
+        $this->assertSame([600, 150], array_slice(getimagesizefromstring(Storage::disk('public')->get($path)), 0, 2));
+        $own = \App\Support\Brand::logoData($gulshan->fresh());
+        $this->assertNotSame($company, $own);
+        $this->assertSame($company, \App\Support\Brand::logoData($other->fresh()));
+        $this->get(route('pos.receipt', $o['id']))->assertOk()->assertSee($own, false);
+        $this->get(route('setup.bill.preview', ['branch' => $gulshan->id]))->assertOk()->assertSee($own, false);
+        $this->get(route('setup.bill.preview', ['branch' => $other->id]))->assertOk()->assertSee($company, false)->assertDontSee($own, false);
+        $this->get(route('setup.settings'))->assertOk()->assertSee('Bill logo, branch by branch')->assertSee($other->name);
+        // the POS screen keeps it for bills printed without the network
+        $this->actingAs($this->u('E-2011'))->get(url('/pos'))->assertOk()->assertSee(substr($own, -60), false);
+
+        // saving other settings leaves it alone; only a company settings admin can change it
+        $this->actingAs($sa)->post(route('setup.settings.save'), ['receipt__footer' => 'x'])->assertSessionHas('ok');
+        $this->assertSame($path, $gulshan->fresh()->bill_logo);
+        $this->actingAs($this->u('E-2001'))->post(route('setup.settings.save'), ['branch_logo_remove' => [$gulshan->id => 1]])->assertForbidden();
+        $this->actingAs($sa)->post(route('setup.settings.save'), ['branch_logo_remove' => [$gulshan->id => 1]])->assertSessionHas('ok');
+        $this->assertNull($gulshan->fresh()->bill_logo);
+    }
+
     public function test_pos_bill_uses_settings_and_shows_change(): void
     {
         $this->setting('company.vat_reg', '000123456-0101');

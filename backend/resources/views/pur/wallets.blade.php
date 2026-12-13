@@ -10,7 +10,7 @@
   <div class="grid grid-cols-2 gap-2 text-sm">
     <div class="rounded bg-slate-50 p-2">Advance held<div class="font-bold">{{ $U::tk($w['advance_held']) }}</div></div>
     <div class="rounded bg-slate-50 p-2">Spent<div class="font-bold">{{ $U::tk($w['spent'] + $w['spent_pending']) }}</div></div>
-    <div class="rounded bg-orange-50 p-2">Balance to return<div class="font-bold">{{ $U::tk($w['balance']) }}</div></div>
+    <div class="rounded bg-brand-50 p-2">Balance to return<div class="font-bold">{{ $U::tk($w['balance']) }}</div></div>
     <div class="rounded bg-purple-50 p-2">Company owes<div class="font-bold">{{ $U::tk($w['company_owes']) }}</div></div>
   </div>
   @if($w['receipts_pending'])<div class="text-xs text-amber-700 mt-2">{{ $w['receipts_pending'] }} purchase(s) waiting goods-received</div>@endif

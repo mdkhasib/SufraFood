@@ -9,7 +9,7 @@
 </form>
 <form method="post" action="{{ route('roster.save') }}">@csrf
 <div class="card overflow-x-auto"><table class="t">
-<tr><th>Employee</th>@foreach($days as $d)<th class="{{ $d->isToday() ? 'bg-orange-100' : '' }}">{{ $d->format('D d') }}</th>@endforeach</tr>
+<tr><th>Employee</th>@foreach($days as $d)<th class="{{ $d->isToday() ? 'bg-brand-100' : '' }}">{{ $d->format('D d') }}</th>@endforeach</tr>
 @foreach($staff as $p)
 <tr><td class="whitespace-nowrap"><b>{{ $p->name }}</b><div class="text-xs text-slate-400">{{ $p->position }}</div></td>
 @foreach($days as $d)

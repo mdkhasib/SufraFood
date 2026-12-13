@@ -23,7 +23,7 @@
         @case('suggest')
           <input name="{{ $k }}" value="{{ $val }}" class="inp" list="dl-{{ $k }}" autocomplete="off" placeholder="{{ __('choose or type a new one') }}">
           <datalist id="dl-{{ $k }}">@foreach($f[2] as $opt)<option value="{{ $opt }}">@endforeach</datalist>
-          <div class="flex flex-wrap gap-1 mt-1">@foreach(array_slice($f[2], 0, 10) as $opt)<button type="button" class="text-[11px] rounded-full border px-2 py-0.5 hover:bg-orange-50" onclick="this.closest('div').previousElementSibling.previousElementSibling.value=this.textContent">{{ $opt }}</button>@endforeach</div>@break
+          <div class="flex flex-wrap gap-1 mt-1">@foreach(array_slice($f[2], 0, 10) as $opt)<button type="button" class="text-[11px] rounded-full border px-2 py-0.5 hover:bg-brand-50" onclick="this.closest('div').previousElementSibling.previousElementSibling.value=this.textContent">{{ $opt }}</button>@endforeach</div>@break
         @case('textarea')<textarea name="{{ $k }}" class="inp" rows="3">{{ $val }}</textarea>@break
         @case('password')<input type="password" name="{{ $k }}" class="inp" placeholder="{{ $row->exists ? '••••••' : 'default 123456' }}">@break
         @case('time')<input type="time" name="{{ $k }}" value="{{ $val ? substr($val,0,5) : '' }}" class="inp">@break

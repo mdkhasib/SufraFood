@@ -66,8 +66,8 @@
     @foreach($perms as $group => $list)
       @php($gOn = $list->contains('on', true))
       <tbody x-data="{open:true}">
-      <tr class="bg-orange-50 {{ $gOn ? '' : 'opacity-50' }}">
-        <td class="sticky left-0 bg-orange-50 font-semibold z-10">
+      <tr class="bg-brand-50 {{ $gOn ? '' : 'opacity-50' }}">
+        <td class="sticky left-0 bg-brand-50 font-semibold z-10">
           <button type="button" @click="open=!open" class="mr-1" x-text="open ? '▾' : '▸'"></button>{{ __($group) }}
           @unless($gOn)<span class="badge bg-slate-200 text-slate-600 ml-1">{{ __('feature off') }}</span>@endunless
         </td>
