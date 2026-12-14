@@ -149,6 +149,9 @@ return [
         'kpi.view_own' => ['View my KPI', 'kpi.scorecard', 'KPI'],
         'kpi.view_team' => ['View team KPI', 'kpi.scorecard', 'KPI'],
         'reports.management' => ['Management dashboard & reports', 'mgmt.mobile_dashboard', 'Reports'],
+        'cards.manage' => ['Issue and cancel ID and visiting cards, answer change requests', null, 'HR'],
+        'letters.create' => ['Write letters on the company pad', null, 'Company'],
+        'site.publish' => ['Choose who appears on the public website', null, 'Company'],
     ],
 
     /*
@@ -157,32 +160,38 @@ return [
     'roles' => [
         'owner' => ['Owner', 'T4', 'ALL', '*'],
         'gm' => ['General Manager', 'T4', 'ALL', '*'],
-        'hr_manager' => ['HR Manager', 'T3', 'ALL', ['self', 'teams.view', 'teams.manage', 'tasks.assign', 'tasks.view_team', 'shifts.manage', 'attendance.team_view', 'attendance.manage', 'attendance.proxy_grant', 'leave.manage', 'hr.employees', 'payroll.manage', 'approvals.act', 'kpi.view_team', 'reports.management']],
-        'hr_officer' => ['HR Officer', 'OFFICE', 'ALL', ['self', 'teams.view', 'teams.manage', 'shifts.manage', 'attendance.team_view', 'attendance.manage', 'leave.manage', 'hr.employees', 'payroll.manage', 'kpi.view_team']],
-        'accounts_manager' => ['Accounts Manager', 'T3', 'ALL', ['self', 'teams.view', 'tasks.assign', 'tasks.view_team', 'acc.view', 'acc.manage', 'purchase.advance', 'approvals.act', 'reports.management', 'attendance.team_view', 'assets.view', 'assets.manage', 'members.manage']],
+        'hr_manager' => ['HR Manager', 'T3', 'ALL', ['self', 'teams.view', 'teams.manage', 'tasks.assign', 'tasks.view_team', 'shifts.manage', 'attendance.team_view', 'attendance.manage', 'attendance.proxy_grant', 'leave.manage', 'hr.employees', 'payroll.manage', 'approvals.act', 'kpi.view_team', 'reports.management', 'cards.manage', 'letters.create', 'site.publish']],
+        'hr_officer' => ['HR Officer', 'OFFICE', 'ALL', ['self', 'teams.view', 'teams.manage', 'shifts.manage', 'attendance.team_view', 'attendance.manage', 'leave.manage', 'hr.employees', 'payroll.manage', 'kpi.view_team', 'cards.manage', 'letters.create']],
+        'accounts_manager' => ['Accounts Manager', 'T3', 'ALL', ['self', 'teams.view', 'tasks.assign', 'tasks.view_team', 'acc.view', 'acc.manage', 'purchase.advance', 'approvals.act', 'reports.management', 'attendance.team_view', 'assets.view', 'assets.manage', 'members.manage', 'letters.create']],
         'accounts_officer' => ['Accounts Officer', 'OFFICE', 'ALL', ['self', 'acc.view', 'acc.manage', 'purchase.advance']],
         'admin_officer' => ['Admin & IT Officer', 'OFFICE', 'ALL', ['self', 'hr.employees', 'inventory.manage', 'inventory.view', 'assets.view', 'assets.manage']],
-        'purchase_manager' => ['Purchase Manager', 'T3', 'ALL', ['self', 'teams.view', 'tasks.assign', 'tasks.view_team', 'attendance.team_view', 'purchase.manage', 'req.create.purchase', 'approvals.act', 'inventory.view', 'req.fulfil', 'kpi.view_team', 'attendance.proxy_grant']],
+        'purchase_manager' => ['Purchase Manager', 'T3', 'ALL', ['self', 'teams.view', 'tasks.assign', 'tasks.view_team', 'attendance.team_view', 'purchase.manage', 'req.create.purchase', 'approvals.act', 'inventory.view', 'req.fulfil', 'kpi.view_team', 'attendance.proxy_grant', 'letters.create']],
         'buyer' => ['Buyer', 'FUNCTION', 'SELF', ['self', 'purchase.buy']],
-        'warehouse_manager' => ['Warehouse Manager', 'T3', 'LOCATION', ['self', 'teams.view', 'teams.manage', 'tasks.assign', 'tasks.view_team', 'tasks.templates', 'attendance.team_view', 'attendance.proxy_grant', 'req.fulfil', 'req.receive', 'req.create.purchase', 'req.create.supplies', 'req.create.repair', 'inventory.view', 'inventory.manage', 'inventory.count', 'inventory.wastage', 'approvals.act', 'kpi.view_team', 'assets.view', 'assets.manage']],
+        'warehouse_manager' => ['Warehouse Manager', 'T3', 'LOCATION', ['self', 'teams.view', 'teams.manage', 'tasks.assign', 'tasks.view_team', 'tasks.templates', 'attendance.team_view', 'attendance.proxy_grant', 'req.fulfil', 'req.receive', 'req.create.purchase', 'req.create.supplies', 'req.create.repair', 'inventory.view', 'inventory.manage', 'inventory.count', 'inventory.wastage', 'approvals.act', 'kpi.view_team', 'assets.view', 'assets.manage', 'letters.create']],
         'storekeeper' => ['Storekeeper', 'FUNCTION', 'LOCATION', ['self', 'req.fulfil', 'req.receive', 'inventory.view', 'inventory.count', 'inventory.wastage']],
-        'ck_head_chef' => ['CK Head Chef', 'T3', 'LOCATION', ['self', 'teams.view', 'teams.manage', 'tasks.assign', 'tasks.view_team', 'tasks.templates', 'attendance.team_view', 'attendance.proxy_grant', 'req.fulfil', 'req.receive', 'req.create.raw_material', 'req.create.supplies', 'req.create.repair', 'inventory.view', 'inventory.wastage', 'inventory.count', 'production.manage', 'production.work', 'approvals.act', 'kpi.view_team']],
-        'branch_manager' => ['Branch Manager', 'T3', 'LOCATION', ['self', 'teams.view', 'teams.manage', 'tasks.assign', 'tasks.view_team', 'tasks.templates', 'shifts.manage', 'attendance.team_view', 'attendance.proxy_grant', 'req.create.food_order', 'req.create.raw_material', 'req.create.supplies', 'req.create.equipment', 'req.create.repair', 'req.create.transfer', 'req.receive', 'req.fulfil', 'req.standing', 'inventory.view', 'inventory.count', 'inventory.wastage', 'approvals.act', 'kpi.view_team', 'pos.void', 'pos.kds', 'pos.table_calls', 'pos.qr_codes', 'pos.table_waiters', 'delivery.manage', 'reports.management', 'assets.view']],
+        'ck_head_chef' => ['CK Head Chef', 'T3', 'LOCATION', ['self', 'teams.view', 'teams.manage', 'tasks.assign', 'tasks.view_team', 'tasks.templates', 'attendance.team_view', 'attendance.proxy_grant', 'req.fulfil', 'req.receive', 'req.create.raw_material', 'req.create.supplies', 'req.create.repair', 'inventory.view', 'inventory.wastage', 'inventory.count', 'production.manage', 'production.work', 'approvals.act', 'kpi.view_team', 'letters.create']],
+        'branch_manager' => ['Branch Manager', 'T3', 'LOCATION', ['self', 'teams.view', 'teams.manage', 'tasks.assign', 'tasks.view_team', 'tasks.templates', 'shifts.manage', 'attendance.team_view', 'attendance.proxy_grant', 'req.create.food_order', 'req.create.raw_material', 'req.create.supplies', 'req.create.equipment', 'req.create.repair', 'req.create.transfer', 'req.receive', 'req.fulfil', 'req.standing', 'inventory.view', 'inventory.count', 'inventory.wastage', 'approvals.act', 'kpi.view_team', 'pos.void', 'pos.kds', 'pos.table_calls', 'pos.qr_codes', 'pos.table_waiters', 'delivery.manage', 'reports.management', 'assets.view', 'letters.create']],
         'head_chef' => ['Branch Head Chef', 'T3', 'TEAM', ['self', 'teams.view', 'tasks.assign', 'tasks.view_team', 'tasks.templates', 'attendance.team_view', 'attendance.proxy_grant', 'req.create.raw_material', 'req.receive', 'inventory.view', 'inventory.wastage', 'production.work', 'approvals.act', 'kpi.view_team', 'pos.kds']],
         'supervisor' => ['Supervisor / Team Lead', 'T2', 'TEAM', ['self', 'teams.view', 'tasks.assign', 'tasks.view_team', 'attendance.team_view', 'kpi.view_team', 'production.work', 'pos.kds']],
-        'catering_manager' => ['Catering Manager', 'T3', 'LOCATION', ['self', 'teams.view', 'teams.manage', 'tasks.assign', 'tasks.view_team', 'attendance.team_view', 'attendance.proxy_grant', 'catering.manage', 'req.create.food_order', 'req.create.supplies', 'req.create.equipment', 'req.receive', 'inventory.view', 'approvals.act', 'kpi.view_team']],
+        'catering_manager' => ['Catering Manager', 'T3', 'LOCATION', ['self', 'teams.view', 'teams.manage', 'tasks.assign', 'tasks.view_team', 'attendance.team_view', 'attendance.proxy_grant', 'catering.manage', 'req.create.food_order', 'req.create.supplies', 'req.create.equipment', 'req.receive', 'inventory.view', 'approvals.act', 'kpi.view_team', 'letters.create']],
         'driver' => ['Driver', 'FUNCTION', 'SELF', ['self', 'dispatch.drive']],
         'cashier' => ['Cashier', 'FUNCTION', 'LOCATION', ['self', 'pos.sell', 'pos.table_calls']],
         'floor_manager' => ['Floor Manager', 'T2', 'TEAM', ['self', 'teams.view', 'tasks.assign', 'tasks.view_team', 'attendance.team_view', 'kpi.view_team', 'pos.table_calls', 'pos.qr_codes', 'pos.kds']],
         'online_support' => ['Online Support (orders)', 'OFFICE', 'ALL', ['self', 'delivery.order']],
         'delivery_rider' => ['Delivery Rider', 'FUNCTION', 'SELF', ['self']],
         'worker' => ['Worker', 'T1', 'SELF', ['self']],
+        'sales_executive' => ['Sales Executive', 'T1', 'SELF', ['self']],
+        'marketing_executive' => ['Marketing Executive', 'T1', 'SELF', ['self']],
     ],
 
     // the "self" bundle every employee gets
     'self_permissions' => ['tasks.view_own', 'shifts.view_own', 'shifts.swap', 'attendance.self', 'attendance.correction_request', 'leave.request', 'payroll.view_own', 'payroll.advance_request', 'kpi.view_own'],
 
     'settings' => [
+        'company.email' => 'info@sufrafood.com',
+        'web.url' => 'https://sufrafood.com', // the public website: card check and digital card links point here
+        'cards.valid_months' => 12,
+        'cards.id_qr' => 'VERIFY', // VERIFY = the QR opens the card check page, WHATSAPP = opens a chat
         'attendance.grace_minutes' => 10,
         'attendance.max_accuracy_m' => 150,
         'attendance.arrival_alert_mode' => 'EVERY', // EVERY, LATE_ONLY

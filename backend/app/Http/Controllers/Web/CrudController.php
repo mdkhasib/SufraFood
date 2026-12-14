@@ -87,7 +87,7 @@ class CrudController extends Controller
             $v = $r->input($k);
             if ($f[1] === 'image') {
                 if ($r->hasFile($k)) {
-                    $v = $r->file($k)->store($cfg['res'] === 'users' ? 'people' : 'products', 'public');
+                    $v = $r->file($k)->store(match ($cfg['res']) {'users' => 'people', 'brands' => 'brands', default => 'products'}, 'public');
                 } elseif ($r->boolean($k.'__remove')) {
                     $v = null;
                 } else {

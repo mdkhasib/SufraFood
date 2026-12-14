@@ -24,6 +24,9 @@
     @endforeach
     <td class="whitespace-nowrap text-right">
       <a href="{{ route('crud.edit', [$cfg['res'], $row->id]) }}" class="btn btn-light btn-sm">{{ __('Edit') }}</a>
+      @if($cfg['res']==='users' && ! $row->is_super_admin && (auth()->user()->hasPerm('cards.manage') || auth()->user()->hasPerm('hr.employees')))
+        <a href="{{ route('people.web', $row->id) }}" class="btn btn-light btn-sm" title="{{ __('Cards & website') }}">🪪</a>
+      @endif
       @if($cfg['res']==='users' && $row->device_id)
         <form method="post" action="{{ route('crud.reset-device', $row->id) }}" class="inline">@csrf<button class="btn btn-light btn-sm" title="Allow a new phone">📱 reset</button></form>
       @endif

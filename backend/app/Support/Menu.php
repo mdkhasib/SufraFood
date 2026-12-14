@@ -80,6 +80,8 @@ class Menu
                 ['Salary advances', 'advances', 'money', $p('payroll.advance_request', 'acc.manage', 'payroll.manage')],
                 ['My payslips', 'payslips', 'file', $p('payroll.view_own')],
                 ['Employees', ['crud.index', 'users'], 'id', $p('hr.employees') || $admin],
+                ['ID & visiting cards', 'cards.index', 'id', $p('cards.manage')],
+                ['Letter pad (PDF)', 'pad', 'file', $p('letters.create')],
             ],
             'Accounting' => [
                 ['Overview', 'acc.index', 'bank', $p('acc.view')],
@@ -91,6 +93,7 @@ class Menu
             'Company setup' => [
                 ['Locations', ['crud.index', 'locations'], 'map', $admin],
                 ['Departments', ['crud.index', 'departments'], 'grid', $admin],
+                ['Brands', ['crud.index', 'brands'], 'tag', $admin],
                 ['Sale items (menu)', ['crud.index', 'menu_items'], 'monitor', ($admin && $on('pos.core', 'inventory.stock')) || $p('inventory.manage')],
                 ['Raw materials & stock', ['crud.index', 'items'], 'box', ($admin && $on('inventory.stock')) || $p('inventory.manage')],
                 ['Shifts', ['crud.index', 'shift_templates'], 'clock', ($admin && $on('shifts.roster')) || $p('shifts.manage')],
@@ -112,6 +115,7 @@ class Menu
                 ['Company admins', 'super.admins', 'shield', $u->is_super_admin],
                 ['Payment methods', ['crud.index', 'payment_methods'], 'money', $u->is_super_admin],
                 ['Audit log', 'super.audit', 'eye', $u->is_super_admin],
+                ['Website keys', 'super.keys', 'link', $u->is_super_admin && ! \App\Support\DemoDb::active()],
                 ['Demo accounts', 'super.demo', 'users', $u->is_super_admin],
                 ['Demo & production', 'super.demodb', 'toggle', $u->is_super_admin && ! \App\Support\DemoDb::active()],
                 ['App errors', 'super.app_errors', 'eye', $u->is_super_admin],

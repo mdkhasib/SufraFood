@@ -25,6 +25,12 @@ class SetupController extends Controller
             'company.address' => ['Address', 'text'],
             'company.phone' => ['Phone', 'text'],
             'company.vat_reg' => ['VAT / BIN number', 'text'],
+            'company.email' => ['Public email address', 'text'],
+        ],
+        'Website & cards' => [
+            'web.url' => ['Public website address (card QR codes point here)', 'text'],
+            'cards.valid_months' => ['A new card is valid for (months)', 'number'],
+            'cards.id_qr' => ['QR code on the ID card opens', 'select', ['VERIFY' => 'The card check page (is this person really ours?)', 'WHATSAPP' => 'A WhatsApp chat']],
         ],
         'Logo & bill (POS)' => [
             'company.logo' => ['Company logo (PNG/JPG, shown on bills, web and app)', 'image'],

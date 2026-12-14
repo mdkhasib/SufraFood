@@ -16,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'perm' => \App\Http\Middleware\RequirePermission::class,
-            'super' => \App\Http\Middleware\RequireSuperAdmin::class,
+            'site' => \App\Http\Middleware\SiteKey::class, 'portal.token' => \App\Http\Middleware\PortalToken::class, 'super' => \App\Http\Middleware\RequireSuperAdmin::class,
             'admin' => \App\Http\Middleware\RequireCompanyAdmin::class,
         ]);
         // demo mode: choose the production or the demo database before the user is looked up (and before route bindings)

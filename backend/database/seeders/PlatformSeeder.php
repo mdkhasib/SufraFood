@@ -73,7 +73,7 @@ class PlatformSeeder extends Seeder
 
         // ---------- departments ----------
         $deps = [];
-        foreach (['Management' => 'ব্যবস্থাপনা', 'HR' => 'মানবসম্পদ', 'Accounts' => 'হিসাব', 'Purchase' => 'ক্রয়', 'Warehouse' => 'গুদাম', 'Central Kitchen' => 'কেন্দ্রীয় রান্নাঘর', 'Catering' => 'ক্যাটারিং', 'FOH' => 'ফ্রন্ট', 'Kitchen' => 'রান্নাঘর', 'Store' => 'স্টোর', 'Security & Cleaning' => 'নিরাপত্তা ও পরিচ্ছন্নতা', 'Dispatch' => 'ডেলিভারি'] as $n => $bn) {
+        foreach (['Management' => 'ব্যবস্থাপনা', 'HR' => 'মানবসম্পদ', 'Accounts' => 'হিসাব', 'Purchase' => 'ক্রয়', 'Warehouse' => 'গুদাম', 'Central Kitchen' => 'কেন্দ্রীয় রান্নাঘর', 'Catering' => 'ক্যাটারিং', 'FOH' => 'ফ্রন্ট', 'Kitchen' => 'রান্নাঘর', 'Store' => 'স্টোর', 'Security & Cleaning' => 'নিরাপত্তা ও পরিচ্ছন্নতা', 'Dispatch' => 'ডেলিভারি', 'Sales' => 'বিক্রয়', 'Marketing' => 'মার্কেটিং'] as $n => $bn) {
             $deps[$n] = Department::create(['name' => $n, 'name_bn' => $bn])->id;
         }
 

@@ -25,6 +25,7 @@ class User extends Authenticatable
             'is_super_admin' => 'boolean',
             'is_company_admin' => 'boolean',
             'can_deliver' => 'boolean',
+            'must_change_password' => 'boolean',
             'face_signature' => 'array',
             'face_verified_at' => 'datetime',
             'joined_at' => 'date',
@@ -40,6 +41,24 @@ class User extends Authenticatable
         ];
     }
 
+    protected static function booted(): void
+    {
+        // a password changed anywhere (web, HR screen) is no longer the guessable first one
+        static::updating(function (User $u) {
+            if ($u->isDirty('password') && ! $u->isDirty('must_change_password')) {
+                $u->must_change_password = false;
+            }
+        });
+        // someone who leaves loses their cards: the QR then says "not valid"
+        static::updated(function (User $u) {
+            if ($u->wasChanged('status') && $u->status !== 'ACTIVE') {
+                IdCard::where('user_id', $u->id)->where('status', 'ACTIVE')->update(['status' => 'CANCELLED', 'cancelled_at' => now(), 'cancel_reason' => 'Left the company', 'cancelled_by' => auth()->id()]);
+            }
+        });
+    }
+
+    public function profile() { return $this->hasOne(UserProfile::class); }
+    public function cards() { return $this->hasMany(IdCard::class); }
     public function role() { return $this->belongsTo(Role::class); }
     public function location() { return $this->belongsTo(Location::class); }
     public function department() { return $this->belongsTo(Department::class); }

@@ -32,7 +32,35 @@ Route::get('/app-version', function () {
         'ready' => $ready, 'size' => $size, 'url' => route('apk')];
 });
 
-Route::middleware('auth:sanctum')->group(function () {
+// ---------- websites: public information (site key only) ----------
+Route::middleware('site')->prefix('site')->group(function () {
+    Route::get('/company', [\App\Http\Controllers\Api\SiteController::class, 'company']);
+    Route::get('/brands', [\App\Http\Controllers\Api\SiteController::class, 'brands']);
+    Route::get('/branches', [\App\Http\Controllers\Api\SiteController::class, 'branches']);
+    Route::get('/people', [\App\Http\Controllers\Api\SiteController::class, 'people']);
+    Route::get('/people/{slug}', [\App\Http\Controllers\Api\SiteController::class, 'digitalCard']);
+    Route::get('/cards/verify/{code}', [\App\Http\Controllers\Api\SiteController::class, 'verify']);
+});
+// a picture tag cannot send a key: these links carry a signature instead
+Route::get('/site/portrait/{profile}', [\App\Http\Controllers\Api\SiteController::class, 'portrait'])->name('site.portrait')->middleware('signed');
+
+// ---------- website portal: sign in (site key), then the person's own token ----------
+Route::post('/portal/login', [\App\Http\Controllers\Api\PortalController::class, 'login'])->middleware('site:portal');
+Route::middleware(['site:portal', 'auth:sanctum', 'portal.token'])->prefix('portal')->controller(\App\Http\Controllers\Api\PortalController::class)->group(function () {
+    Route::post('/password', 'password')->middleware('throttle:10,15');
+    Route::get('/me', 'me');
+    Route::get('/cards', 'cards');
+    Route::get('/cards/{id}/file', 'cardFile')->whereNumber('id')->middleware('throttle:60,1');
+    Route::post('/cards/{id}/reprint', 'reprint')->whereNumber('id');
+    Route::get('/change-requests', 'changeRequests');
+    Route::post('/change-requests', 'createChangeRequest')->middleware('throttle:20,60');
+    // the full name: PHP has a built-in class called Directory
+    Route::get('/directory', [\App\Http\Controllers\Api\PortalController::class, 'directory']);
+    Route::post('/letters', 'letter')->middleware('throttle:30,60');
+    Route::post('/erp-link', 'erpLink')->middleware('throttle:10,1');
+});
+
+Route::middleware(['auth:sanctum', 'portal.token'])->group(function () {
     Route::post('/logout', [Auth::class, 'logout']);
     Route::get('/me', [Auth::class, 'me']);
     Route::get('/switch-accounts', [Auth::class, 'switchAccounts']);

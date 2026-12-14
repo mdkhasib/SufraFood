@@ -22,6 +22,7 @@ use App\Http\Controllers\Web\TaskController;
 use App\Http\Controllers\Web\TeamController;
 use App\Http\Controllers\Web\TableCallController;
 use App\Http\Controllers\QrMenuController;
+use App\Http\Controllers\Web\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/login', [AuthController::class, 'form'])->name('login');
@@ -45,7 +46,27 @@ Route::post('/t/{token}/call', [QrMenuController::class, 'call'])->name('qr.call
 Route::post('/t/{token}/pay', [QrMenuController::class, 'pay'])->name('qr.pay')->middleware('throttle:10,1');
 Route::get('/b/{token}', [QrMenuController::class, 'branch'])->name('qr.branch')->where('token', '[a-z0-9]{6,32}');
 
+// one-time link from the website portal
+Route::get('/portal-link/{token}', [WebsiteController::class, 'portalLink'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:20,1');
+
 Route::middleware('auth')->group(function () {
+    // ID and visiting cards, website profiles, change requests, the letter pad
+    Route::controller(WebsiteController::class)->group(function () {
+        Route::middleware('perm:cards.manage')->group(function () {
+            Route::get('/cards', 'cards')->name('cards.index');
+            Route::post('/cards/bulk', 'bulk')->name('cards.bulk');
+            Route::get('/cards/requests', 'requests')->name('cards.requests');
+            Route::get('/cards/requests/{req}/photo', 'requestPhoto')->name('cards.requests.photo');
+            Route::post('/cards/requests/{req}', 'decide')->name('cards.requests.decide');
+            Route::get('/cards/{card}/preview/{side}', 'preview')->where('side', 'front|back')->name('cards.preview');
+            Route::get('/cards/{card}/pdf', 'download')->name('cards.pdf');
+            Route::post('/cards/{card}/cancel', 'cancel')->name('cards.cancel');
+            Route::post('/people/{user}/cards', 'issue')->name('people.cards.issue');
+        });
+        Route::get('/people/{user}/web', 'person')->name('people.web');
+        Route::post('/people/{user}/web', 'savePerson')->name('people.web.save');
+        Route::get('/pad', 'pad')->name('pad')->middleware('perm:letters.create');
+    });
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::post('/switch-back', [\App\Http\Controllers\Web\SwitchController::class, 'back'])->name('switch.back');
     Route::get('/', [DashboardController::class, 'index'])->name('home');
@@ -74,6 +95,9 @@ Route::middleware('auth')->group(function () {
 
     // Super Admin
     Route::middleware('super')->prefix('super')->name('super.')->group(function () {
+        Route::get('/website-keys', [WebsiteController::class, 'keys'])->name('keys');
+        Route::post('/website-keys', [WebsiteController::class, 'saveKey'])->name('keys.save');
+        Route::post('/website-keys/{client}', [WebsiteController::class, 'updateKey'])->name('keys.update');
         Route::get('/features', [AdminController::class, 'features'])->name('features');
         Route::post('/features/{feature}', [AdminController::class, 'updateFeature'])->name('features.update');
         Route::post('/features-bulk', [AdminController::class, 'bulk'])->name('features.bulk');
