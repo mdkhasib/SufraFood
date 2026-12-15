@@ -145,15 +145,20 @@ class SalesBackup
         return static::bills($u)->whereNull('backed_up_at')->count();
     }
 
-    /** Sends the oldest waiting bills. @return array{sent:int, left:int} — the POS calls again while some are left. */
-    public static function send(User $u, int $batches = 3): array
+    /**
+     * Sends the oldest waiting bills: all of them, or only the ticked ones ($ids). The POS calls again while some are left.
+     *
+     * @param  array<int, int>|null  $ids
+     * @return array{sent: int, left: int}
+     */
+    public static function send(User $u, int $batches = 3, ?array $ids = null): array
     {
         if (! static::on()) {
             throw new BizException('No backup server is set in Company settings.');
         }
         $sent = 0;
         for ($i = 0; $i < $batches; $i++) {
-            $list = static::bills($u)->whereNull('backed_up_at')->orderBy('id')->limit(self::BATCH)
+            $list = static::bills($u)->whereNull('backed_up_at')->when($ids !== null, fn ($q) => $q->whereIn('id', $ids))->orderBy('id')->limit(self::BATCH)
                 ->with('lines.item', 'payments.paymentMethod', 'location', 'cashier', 'table', 'waiter', 'mealShares.user')->get();
             if ($list->isEmpty()) {
                 break;

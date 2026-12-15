@@ -101,6 +101,27 @@ class SalesBackupTest extends GroupOpsTestCase
         Http::assertSentCount(1);
     }
 
+    public function test_only_the_ticked_bills_are_sent(): void
+    {
+        $this->beMain();
+        $this->cashier();
+        PosOrder::query()->update(['backed_up_at' => now()]);
+        $a = $this->sell();
+        $b = $this->sell(2);
+        $this->fakeBackupServer();
+        $this->get(route('pos'))->assertSee('Tick every bill not backed up yet');
+
+        $this->postJson(route('pos.backup'), ['ids' => [$b->id]])->assertOk()->assertExactJson(['sent' => 1, 'left' => 1]);
+        Http::assertSent(fn (Sent $r) => array_column($r['sales'], 'number') === [$b->number]);
+        $this->assertNull($a->fresh()->backed_up_at);
+
+        // a bill already backed up, or of another branch, is not sent again
+        $other = PosOrder::where('location_id', '!=', $a->location_id)->whereIn('status', SalesBackup::FINAL)->value('id');
+        $this->postJson(route('pos.backup'), ['ids' => array_filter([$b->id, $other])])->assertOk()->assertExactJson(['sent' => 0, 'left' => 1]);
+        $this->postJson(route('pos.backup'), ['ids' => ['x']])->assertStatus(422);
+        Http::assertSentCount(1);
+    }
+
     public function test_a_cashier_sends_only_the_bills_of_the_own_branch(): void
     {
         $this->beMain();

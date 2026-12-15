@@ -417,5 +417,8 @@
     "It sells, and sends its sales to the backup server.": "এখানে বিক্রি হয়, এবং বিক্রি ব্যাকআপ সার্ভারে পাঠায়।",
     "This is the backup server": "এটি ব্যাকআপ সার্ভার",
     "It receives the sales and keeps them safe.": "এটি বিক্রি গ্রহণ করে নিরাপদে রাখে।",
-    "Backup server": "ব্যাকআপ সার্ভার"
+    "Backup server": "ব্যাকআপ সার্ভার",
+    "Tick every bill not backed up yet": "ব্যাকআপ না হওয়া সব বিল বাছুন",
+    "Send the ticked sales to the backup server": "বাছাই করা বিক্রি ব্যাকআপ সার্ভারে পাঠান",
+    "Tick to send this bill": "এই বিলটি পাঠাতে বাছুন"
 }

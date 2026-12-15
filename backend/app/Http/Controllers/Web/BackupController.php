@@ -32,9 +32,12 @@ class BackupController extends Controller
                     'receipt' => $o->status === 'PAID' ? route('pos.receipt', $o) : null])];
     }
 
+    /** sends every waiting bill, or only the ticked ones */
     public function send(Request $r): array
     {
-        return SalesBackup::send($r->user());
+        $r->validate(['ids' => 'nullable|array|max:100', 'ids.*' => 'integer']);
+
+        return SalesBackup::send($r->user(), ids: $r->has('ids') ? array_map('intval', (array) $r->input('ids')) : null);
     }
 
     // ---------- backup server ----------
