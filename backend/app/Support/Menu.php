@@ -71,6 +71,8 @@ class Menu
                 ['Home delivery', 'delivery.index', 'truck', Delivery::canView($u)],
                 ['Delivery report', 'delivery.report', 'chart', Delivery::on() && $p('delivery.manage', 'payroll.manage', 'delivery.order')],
                 ['Day summary', 'pos.summary', 'chart', $p('pos.void', 'reports.management', 'acc.view') && $u->featureOn('pos.core')],
+                ['Branch sales report', 'pos.sales_report', 'chart', $p('pos.report')],
+                ['Sales backup', 'backup.index', 'box', SalesBackup::canView($u)],
             ],
             'People & HR' => [
                 ['Team attendance', 'attendance.team', 'users', $p('attendance.team_view')],
@@ -114,7 +116,6 @@ class Menu
                 ['Profit share rules', 'share.rules', 'money', $admin || $p('acc.manage')],
                 ['Members & owners', 'members.index', 'users', $p('members.manage')],
                 ['Commission rates', 'members.rules', 'money', $p('members.manage')],
-                ['Sales backup', 'backup.index', 'box', SalesBackup::canView($u)],
                 ['Company settings', 'setup.settings', 'cog', Features::canCompanySettings($u)],
             ],
             'Super Admin' => [

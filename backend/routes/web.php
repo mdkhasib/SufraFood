@@ -20,6 +20,7 @@ use App\Http\Controllers\Web\MemberController;
 use App\Http\Controllers\Web\PosController;
 use App\Http\Controllers\Web\PurchaseController;
 use App\Http\Controllers\Web\RequisitionController;
+use App\Http\Controllers\Web\SalesReportController;
 use App\Http\Controllers\Web\SetupController;
 use App\Http\Controllers\Web\ShiftSwapController;
 use App\Http\Controllers\Web\SwitchController;
@@ -306,6 +307,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/assets/{asset}', [AssetController::class, 'show'])->name('assets.show')->middleware('perm:assets.view|assets.manage');
     Route::post('/assets/{asset}', [AssetController::class, 'act'])->name('assets.act')->middleware('perm:assets.view|assets.manage');
     Route::post('/qr-codes/{table}/new', [TableCallController::class, 'regenerate'])->name('qr.regenerate')->middleware('perm:pos.qr_codes');
+    Route::get('/pos/sales-report', [SalesReportController::class, 'index'])->name('pos.sales_report')->middleware('perm:pos.report');
     Route::get('/pos/summary', [PosController::class, 'summary'])->name('pos.summary')->middleware('perm:pos.void|reports.management|acc.view');
 
     // Accounting (web only)
