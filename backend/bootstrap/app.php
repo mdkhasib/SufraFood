@@ -1,6 +1,15 @@
 <?php
 
 use App\Exceptions\BizException;
+use App\Http\Middleware\BackupKey;
+use App\Http\Middleware\PortalToken;
+use App\Http\Middleware\RequireCompanyAdmin;
+use App\Http\Middleware\RequirePermission;
+use App\Http\Middleware\RequireSuperAdmin;
+use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\SiteKey;
+use App\Http\Middleware\UseDemoDb;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,15 +24,16 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'perm' => \App\Http\Middleware\RequirePermission::class,
-            'site' => \App\Http\Middleware\SiteKey::class, 'portal.token' => \App\Http\Middleware\PortalToken::class, 'super' => \App\Http\Middleware\RequireSuperAdmin::class,
-            'admin' => \App\Http\Middleware\RequireCompanyAdmin::class,
+            'perm' => RequirePermission::class,
+            'backup.key' => BackupKey::class,
+            'site' => SiteKey::class, 'portal.token' => PortalToken::class, 'super' => RequireSuperAdmin::class,
+            'admin' => RequireCompanyAdmin::class,
         ]);
         // demo mode: choose the production or the demo database before the user is looked up (and before route bindings)
-        $middleware->web(append: [\App\Http\Middleware\UseDemoDb::class, \App\Http\Middleware\SetLocale::class]);
-        $middleware->api(prepend: [\App\Http\Middleware\UseDemoDb::class]);
-        $middleware->api(append: [\App\Http\Middleware\SetLocale::class]);
-        $middleware->prependToPriorityList(before: \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, prepend: \App\Http\Middleware\UseDemoDb::class);
+        $middleware->web(append: [UseDemoDb::class, SetLocale::class]);
+        $middleware->api(prepend: [UseDemoDb::class]);
+        $middleware->api(append: [SetLocale::class]);
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: UseDemoDb::class);
         $middleware->redirectGuestsTo('/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

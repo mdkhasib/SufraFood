@@ -2,7 +2,7 @@
 @section('title', __('Company settings'))
 @section('content')
 @php($super = auth()->user()->is_super_admin)
-<div x-data="{tab: '{{ \Illuminate\Support\Str::slug(array_key_first($sections)) }}'}" class="grid lg:grid-cols-[220px_1fr] gap-4">
+<div x-data="{tab: '{{ session('settings_tab') ?: \Illuminate\Support\Str::slug(array_key_first($sections)) }}'}" class="grid lg:grid-cols-[220px_1fr] gap-4">
   <nav class="card p-2 self-start text-sm">
     @foreach($sections as $title => $rows)
       @php($slug = \Illuminate\Support\Str::slug($title))
@@ -11,6 +11,8 @@
     <div class="text-[11px] text-slate-400 px-3 pt-2 border-t mt-2">{{ $super ? __('Company Admins can use this page only if you allow it under Modules & features.') : __('The Super Admin lets Company Admins manage these settings.') }}</div>
   </nav>
   <form method="post" action="{{ route('setup.settings.save') }}" enctype="multipart/form-data" class="card p-5">@csrf
+    {{-- Enter in any field means Save, never one of the buttons further down --}}
+    <button style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" tabindex="-1" aria-hidden="true">{{ __('Save settings') }}</button>
     @foreach($sections as $title => $rows)
       <div x-show="tab==='{{ \Illuminate\Support\Str::slug($title) }}'" @if(!$loop->first) x-cloak @endif>
         <div class="font-semibold text-lg mb-3">{{ __($title) }}</div>
@@ -39,6 +41,7 @@
             @endif
           </div>
         @endforeach
+        @if($title === 'Backup server')@include('setup._backup')@endif
         </div>
         @if($title === 'Logo & bill (POS)')
           <div class="mt-5 border-t pt-4">

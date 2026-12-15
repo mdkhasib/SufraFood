@@ -1,27 +1,33 @@
 <?php
 
+use App\Http\Controllers\QrMenuController;
 use App\Http\Controllers\Web\AccountingController;
 use App\Http\Controllers\Web\AdminController;
+use App\Http\Controllers\Web\AssetController;
 use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\AuthController;
+use App\Http\Controllers\Web\BackupController;
 use App\Http\Controllers\Web\CateringController;
 use App\Http\Controllers\Web\CrudController;
 use App\Http\Controllers\Web\DashboardController;
-use App\Http\Controllers\Web\HrController;
-use App\Http\Controllers\Web\InventoryController;
-use App\Http\Controllers\Web\PosController;
 use App\Http\Controllers\Web\DeliveryController;
+use App\Http\Controllers\Web\DemoDbController;
 use App\Http\Controllers\Web\ExpiryController;
 use App\Http\Controllers\Web\FaceController;
-use App\Http\Controllers\Web\ShiftSwapController;
-use App\Http\Controllers\Web\WalletController;
+use App\Http\Controllers\Web\HrController;
+use App\Http\Controllers\Web\InventoryController;
+use App\Http\Controllers\Web\MemberController;
+use App\Http\Controllers\Web\PosController;
 use App\Http\Controllers\Web\PurchaseController;
 use App\Http\Controllers\Web\RequisitionController;
 use App\Http\Controllers\Web\SetupController;
+use App\Http\Controllers\Web\ShiftSwapController;
+use App\Http\Controllers\Web\SwitchController;
+use App\Http\Controllers\Web\TableCallController;
 use App\Http\Controllers\Web\TaskController;
 use App\Http\Controllers\Web\TeamController;
-use App\Http\Controllers\Web\TableCallController;
-use App\Http\Controllers\QrMenuController;
+use App\Http\Controllers\Web\TrackingController;
+use App\Http\Controllers\Web\WalletController;
 use App\Http\Controllers\Web\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
@@ -68,7 +74,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/pad', 'pad')->name('pad')->middleware('perm:letters.create');
     });
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-    Route::post('/switch-back', [\App\Http\Controllers\Web\SwitchController::class, 'back'])->name('switch.back');
+    Route::post('/switch-back', [SwitchController::class, 'back'])->name('switch.back');
     Route::get('/', [DashboardController::class, 'index'])->name('home');
     Route::get('/notifications', [DashboardController::class, 'notifications'])->name('notifications');
     Route::post('/notifications/read', [DashboardController::class, 'readAll'])->name('notifications.read');
@@ -106,12 +112,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/admins/{user}', [AdminController::class, 'toggleAdmin'])->name('admins.toggle');
         Route::get('/audit', [AdminController::class, 'audit'])->name('audit');
         Route::get('/demo-accounts', [AdminController::class, 'demo'])->name('demo');
-        Route::post('/switch/{user}', [\App\Http\Controllers\Web\SwitchController::class, 'to'])->name('switch');
-        Route::post('/switch-demo/{user}', [\App\Http\Controllers\Web\SwitchController::class, 'toDemo'])->name('switch.demo')->whereNumber('user');
-        Route::get('/demo-db', [\App\Http\Controllers\Web\DemoDbController::class, 'index'])->name('demodb');
-        Route::post('/demo-db', [\App\Http\Controllers\Web\DemoDbController::class, 'save'])->name('demodb.save');
-        Route::post('/demo-db/build', [\App\Http\Controllers\Web\DemoDbController::class, 'build'])->name('demodb.build');
-        Route::post('/demo-db/connection', [\App\Http\Controllers\Web\DemoDbController::class, 'connection'])->name('demodb.connection');
+        Route::post('/switch/{user}', [SwitchController::class, 'to'])->name('switch');
+        Route::post('/switch-demo/{user}', [SwitchController::class, 'toDemo'])->name('switch.demo')->whereNumber('user');
+        Route::get('/demo-db', [DemoDbController::class, 'index'])->name('demodb');
+        Route::post('/demo-db', [DemoDbController::class, 'save'])->name('demodb.save');
+        Route::post('/demo-db/build', [DemoDbController::class, 'build'])->name('demodb.build');
+        Route::post('/demo-db/connection', [DemoDbController::class, 'connection'])->name('demodb.connection');
         Route::get('/app-errors', [AdminController::class, 'appErrors'])->name('app_errors');
     });
 
@@ -247,6 +253,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/pos/orders/{order}/kot-ticket', [PosController::class, 'kotTicket'])->name('pos.kot.ticket')->middleware('perm:pos.sell|pos.kds');
     Route::post('/pos/orders/{order}/void', [PosController::class, 'void'])->name('pos.void')->middleware('perm:pos.void');
     Route::get('/pos/orders', [PosController::class, 'orders'])->name('pos.orders')->middleware('perm:pos.sell|pos.void');
+    Route::get('/pos/recent', [BackupController::class, 'recent'])->name('pos.recent')->middleware('perm:pos.sell|pos.void');
+    Route::post('/pos/backup', [BackupController::class, 'send'])->name('pos.backup')->middleware('perm:pos.sell|pos.void');
+    Route::get('/sales-backup', [BackupController::class, 'index'])->name('backup.index');
+    Route::get('/sales-backup/csv', [BackupController::class, 'csv'])->name('backup.csv');
+    Route::get('/sales-backup/{sale}', [BackupController::class, 'show'])->name('backup.show')->whereNumber('sale');
     Route::get('/pos/receipt/{order}', [PosController::class, 'receipt'])->name('pos.receipt')->middleware('perm:pos.sell|pos.void');
     Route::get('/kds', [PosController::class, 'kds'])->name('pos.kds')->middleware('perm:pos.kds');
     Route::get('/kds/feed', [PosController::class, 'kdsFeed'])->name('pos.kds.feed')->middleware('perm:pos.kds');
@@ -267,7 +278,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/table-waiters', [TableCallController::class, 'saveWaiters'])->name('tables.waiters.save')->middleware('perm:pos.table_waiters');
 
     // members (owners, partners, vendors, premium) and referral commission
-    $M = \App\Http\Controllers\Web\MemberController::class;
+    $M = MemberController::class;
     Route::get('/my-referrals', [$M, 'mine'])->name('members.mine');
     Route::get('/pos/referral', [$M, 'lookup'])->name('pos.referral')->middleware('perm:pos.sell|delivery.order');
     Route::middleware('perm:members.manage')->group(function () use ($M) {
@@ -282,18 +293,18 @@ Route::middleware('auth')->group(function () {
     });
 
     // on-duty movement tracking (branch geofence)
-    Route::get('/tracking', [\App\Http\Controllers\Web\TrackingController::class, 'index'])->name('tracking')->middleware('perm:attendance.team_view');
-    Route::get('/tracking/feed', [\App\Http\Controllers\Web\TrackingController::class, 'feed'])->name('tracking.feed')->middleware('perm:attendance.team_view');
-    Route::post('/tracking/zone/{location}', [\App\Http\Controllers\Web\TrackingController::class, 'zone'])->name('tracking.zone')->middleware('perm:attendance.team_view|attendance.manage');
+    Route::get('/tracking', [TrackingController::class, 'index'])->name('tracking')->middleware('perm:attendance.team_view');
+    Route::get('/tracking/feed', [TrackingController::class, 'feed'])->name('tracking.feed')->middleware('perm:attendance.team_view');
+    Route::post('/tracking/zone/{location}', [TrackingController::class, 'zone'])->name('tracking.zone')->middleware('perm:attendance.team_view|attendance.manage');
 
     // fixed assets + barcode labels
-    Route::get('/assets', [\App\Http\Controllers\Web\AssetController::class, 'index'])->name('assets.index')->middleware('perm:assets.view|assets.manage');
-    Route::post('/assets', [\App\Http\Controllers\Web\AssetController::class, 'store'])->name('assets.store')->middleware('perm:assets.manage');
-    Route::get('/assets/labels', [\App\Http\Controllers\Web\AssetController::class, 'labels'])->name('assets.labels')->middleware('perm:assets.view|assets.manage');
-    Route::get('/assets/item-labels', [\App\Http\Controllers\Web\AssetController::class, 'itemLabels'])->name('assets.item_labels')->middleware('perm:inventory.view|inventory.manage|assets.view|assets.manage');
-    Route::post('/assets/depreciate', [\App\Http\Controllers\Web\AssetController::class, 'depreciate'])->name('assets.depreciate')->middleware('perm:assets.manage');
-    Route::get('/assets/{asset}', [\App\Http\Controllers\Web\AssetController::class, 'show'])->name('assets.show')->middleware('perm:assets.view|assets.manage');
-    Route::post('/assets/{asset}', [\App\Http\Controllers\Web\AssetController::class, 'act'])->name('assets.act')->middleware('perm:assets.view|assets.manage');
+    Route::get('/assets', [AssetController::class, 'index'])->name('assets.index')->middleware('perm:assets.view|assets.manage');
+    Route::post('/assets', [AssetController::class, 'store'])->name('assets.store')->middleware('perm:assets.manage');
+    Route::get('/assets/labels', [AssetController::class, 'labels'])->name('assets.labels')->middleware('perm:assets.view|assets.manage');
+    Route::get('/assets/item-labels', [AssetController::class, 'itemLabels'])->name('assets.item_labels')->middleware('perm:inventory.view|inventory.manage|assets.view|assets.manage');
+    Route::post('/assets/depreciate', [AssetController::class, 'depreciate'])->name('assets.depreciate')->middleware('perm:assets.manage');
+    Route::get('/assets/{asset}', [AssetController::class, 'show'])->name('assets.show')->middleware('perm:assets.view|assets.manage');
+    Route::post('/assets/{asset}', [AssetController::class, 'act'])->name('assets.act')->middleware('perm:assets.view|assets.manage');
     Route::post('/qr-codes/{table}/new', [TableCallController::class, 'regenerate'])->name('qr.regenerate')->middleware('perm:pos.qr_codes');
     Route::get('/pos/summary', [PosController::class, 'summary'])->name('pos.summary')->middleware('perm:pos.void|reports.management|acc.view');
 

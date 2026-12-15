@@ -6,12 +6,22 @@ use App\Exceptions\BizException;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalRule;
 use App\Models\Delegation;
+use App\Models\Item;
 use App\Models\Location;
+use App\Models\PaymentMethod;
+use App\Models\PosOrder;
+use App\Models\PosOrderLine;
+use App\Models\PosPayment;
+use App\Models\RequestCategory;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\ApprovalService;
 use App\Services\Audit;
+use App\Services\SalesBackup;
+use App\Services\StaffMealService;
+use App\Support\Brand;
 use App\Support\Features;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -155,6 +165,7 @@ class SetupController extends Controller
             'pos.staff_meal_daily' => ['Staff meal allowance per person per day ৳ (roles can differ: Setup → Staff meal allowance)', 'number'],
             'purchase.price_flag_percent' => ['Flag purchase price above last price by %', 'number'],
         ],
+        'Backup server' => [], // its own fields: setup/_backup
     ];
 
     public static function labels(): array
@@ -183,7 +194,7 @@ class SetupController extends Controller
                     $val = '';
                 } elseif ($r->hasFile($field)) {
                     $r->validate([$field => 'image|mimes:png,jpg,jpeg,webp|max:2048']);
-                    $val = $k === 'company.logo' ? \App\Support\Brand::storeLogo($r->file($field)) : $r->file($field)->store('branding', 'public');
+                    $val = $k === 'company.logo' ? Brand::storeLogo($r->file($field)) : $r->file($field)->store('branding', 'public');
                 } else {
                     continue;
                 }
@@ -219,7 +230,7 @@ class SetupController extends Controller
         foreach (Location::where('type', 'BRANCH')->get() as $l) {
             $file = $r->file('branch_logo.'.$l->id);
             if ($file) {
-                $new = \App\Support\Brand::storeLogo($file);
+                $new = Brand::storeLogo($file);
             } elseif ($r->boolean('branch_logo_remove.'.$l->id)) {
                 $new = null;
             } else {
@@ -241,6 +252,41 @@ class SetupController extends Controller
             }
         }
 
+        return $r->filled('backup__mode') ? $this->saveBackup($r) : back()->with('ok', 'Settings saved');
+    }
+
+    /** Which server is this, and how do the two talk? Its buttons save everything first, then come back to this tab. */
+    private function saveBackup(Request $r): RedirectResponse
+    {
+        $S = SalesBackup::class;
+        $set = function (string $k, string $v) {
+            $old = (string) Features::setting($k, '');
+            if ($old !== $v) {
+                Features::setSetting($k, $v);
+                Audit::log('setting.changed', null, [$k => $old], [$k => $v]);
+            }
+        };
+        $mode = in_array($r->input('backup__mode'), ['MAIN', 'BACKUP']) ? $r->input('backup__mode') : 'OFF';
+        if ($mode === 'MAIN') {
+            try {
+                $set('backup.url', $S::cleanUrl((string) $r->input('backup_url'), $r->root()));
+            } catch (BizException $e) {
+                return back()->withInput($r->only('backup_url'))->with(['settings_tab' => 'backup-server', 'error' => $e->getMessage()]);
+            }
+            if ($r->filled('backup_key')) {
+                $S::saveSendKey(trim((string) $r->input('backup_key')));
+            }
+        }
+        $set('backup.mode', $mode);
+        if ($mode === 'BACKUP' && $r->input('backup_do') === 'key') {
+            return back()->with(['settings_tab' => 'backup-server', 'ok' => 'Settings saved', 'backup_new_key' => $S::newKey()]);
+        }
+        if ($mode === 'MAIN' && $r->input('backup_do') === 'test') {
+            $wrong = $S::on() ? $S::test() : 'Enter the backup server address first.';
+
+            return back()->with(['settings_tab' => 'backup-server'] + ($wrong ? ['error' => $wrong] : ['ok' => 'Connected: the backup server answers and the key is right.']));
+        }
+
         return back()->with('ok', 'Settings saved');
     }
 
@@ -248,15 +294,15 @@ class SetupController extends Controller
     public function billPreview(Request $r)
     {
         abort_unless(Features::canCompanySettings($r->user()), 403);
-        $o = \App\Models\PosOrder::with('lines.item', 'payments.paymentMethod', 'location', 'cashier', 'table')->where('status', 'PAID')->latest('id')->first();
+        $o = PosOrder::with('lines.item', 'payments.paymentMethod', 'location', 'cashier', 'table')->where('status', 'PAID')->latest('id')->first();
         if (! $o) {
-            $o = new \App\Models\PosOrder(['number' => 'GUL-000123', 'order_type' => 'DINE_IN', 'status' => 'PAID', 'customer_phone' => '01711-000000', 'subtotal' => 870, 'discount' => 0, 'service_charge' => 0, 'vat' => 43.5, 'total' => 913.5]);
+            $o = new PosOrder(['number' => 'GUL-000123', 'order_type' => 'DINE_IN', 'status' => 'PAID', 'customer_phone' => '01711-000000', 'subtotal' => 870, 'discount' => 0, 'service_charge' => 0, 'vat' => 43.5, 'total' => 913.5]);
             $o->paid_at = now();
             $loc = Location::where('type', 'BRANCH')->first() ?? new Location(['name' => 'Branch']);
-            $items = \App\Models\Item::where('type', 'MENU')->limit(3)->get();
-            $lines = $items->map(fn ($i) => (new \App\Models\PosOrderLine(['qty' => 1, 'price' => $i->sale_price, 'total' => $i->sale_price]))->setRelation('item', $i));
+            $items = Item::where('type', 'MENU')->limit(3)->get();
+            $lines = $items->map(fn ($i) => (new PosOrderLine(['qty' => 1, 'price' => $i->sale_price, 'total' => $i->sale_price]))->setRelation('item', $i));
             $o->setRelation('lines', $lines)->setRelation('location', $loc)->setRelation('cashier', $r->user())->setRelation('table', null)
-                ->setRelation('payments', collect([(new \App\Models\PosPayment(['amount' => 913.5]))->setRelation('paymentMethod', new \App\Models\PaymentMethod(['name' => 'Cash']))]));
+                ->setRelation('payments', collect([(new PosPayment(['amount' => 913.5]))->setRelation('paymentMethod', new PaymentMethod(['name' => 'Cash']))]));
         }
 
         // ?branch=ID shows how that branch's bill looks
@@ -302,7 +348,7 @@ class SetupController extends Controller
     {
         abort_unless($r->user()->is_super_admin, 403, 'Only the Super Admin sets the food allowance.');
 
-        return view('setup.staff-meals', ['roles' => Role::withCount('users')->orderBy('id')->get(), 'default' => \App\Services\StaffMealService::companyDefault()]);
+        return view('setup.staff-meals', ['roles' => Role::withCount('users')->orderBy('id')->get(), 'default' => StaffMealService::companyDefault()]);
     }
 
     public function saveStaffMeals(Request $r)
@@ -344,6 +390,7 @@ class SetupController extends Controller
 
         return back()->with('ok', 'Role deleted');
     }
+
     public function newRole(Request $r)
     {
         $r->validate(['key' => 'required|alpha_dash|unique:roles,key', 'name' => 'required']);
@@ -358,7 +405,7 @@ class SetupController extends Controller
     {
         return view('setup.rules', [
             'rules' => ApprovalRule::with('location', 'category')->orderBy('request_type')->orderBy('min_amount')->get(),
-            'categories' => \App\Models\RequestCategory::orderBy('base_type')->orderBy('name')->get(),
+            'categories' => RequestCategory::orderBy('base_type')->orderBy('name')->get(),
             'roles' => Role::orderBy('name')->pluck('name', 'key'),
             'users' => User::where('is_super_admin', false)->where('account_type', 'STAFF')->where('status', 'ACTIVE')->orderBy('name')->pluck('name', 'id'), 'locations' => Location::orderBy('name')->pluck('name', 'id'),
         ]);
@@ -385,12 +432,14 @@ class SetupController extends Controller
             throw new BizException('An advance step only works for requests (repair, purchase, supplies …).');
         }
         $closeBy = $r->input('close_by') ?: null;
-        $closeValue = match ($closeBy) { 'role' => $r->input('close_role'), 'user' => $r->input('close_user'), default => null };
+        $closeValue = match ($closeBy) {
+            'role' => $r->input('close_role'), 'user' => $r->input('close_user'), default => null
+        };
         if (in_array($closeBy, ['role', 'user']) && ! $closeValue) {
             throw new BizException('Choose who closes it.');
         }
         $cat = $r->input('category_id') ?: null;
-        if ($cat && ! \App\Models\RequestCategory::where('id', $cat)->where('base_type', $r->request_type)->exists()) {
+        if ($cat && ! RequestCategory::where('id', $cat)->where('base_type', $r->request_type)->exists()) {
             $cat = null;
         }
         $data = ['name' => $r->input('name') ?: null, 'request_type' => $r->request_type, 'category_id' => $cat, 'location_id' => $r->location_id ?: null,
@@ -405,18 +454,19 @@ class SetupController extends Controller
     public function saveCategory(Request $r)
     {
         $r->validate(['base_type' => 'required|in:'.implode(',', array_keys(config('groupops.requisition_types'))), 'name' => 'required|max:80']);
-        $c = \App\Models\RequestCategory::create($r->only('base_type', 'name', 'name_bn') + ['allow_advance' => $r->boolean('allow_advance')]);
+        $c = RequestCategory::create($r->only('base_type', 'name', 'name_bn') + ['allow_advance' => $r->boolean('allow_advance')]);
         Audit::log('request_category.created', $c);
 
         return back()->with('ok', 'Category added: '.$c->name);
     }
 
-    public function toggleCategory(\App\Models\RequestCategory $category)
+    public function toggleCategory(RequestCategory $category)
     {
         $category->update(['active' => ! $category->active]);
 
         return back()->with('ok', 'Updated');
     }
+
     public function deleteRule(ApprovalRule $rule)
     {
         Audit::log('approval_rule.deleted', $rule, $rule->toArray());

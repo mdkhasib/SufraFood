@@ -2,7 +2,13 @@
 
 namespace App\Support;
 
+use App\Models\StaffWalletEntry;
 use App\Models\User;
+use App\Services\QrOrderService;
+use App\Services\SalesBackup;
+use App\Services\StaffMealService;
+use App\Services\TrackingService;
+use App\Services\WalletService;
 
 /** Sidebar built only from what this person can use (feature + role gates). */
 class Menu
@@ -25,7 +31,7 @@ class Menu
                 ['Notifications', 'notifications', 'bell', true],
                 ['My tasks', 'tasks', 'list', $p('tasks.view_own', 'tasks.view_team')],
                 ['My attendance', 'attendance.me', 'clock', $p('attendance.self')],
-                ['My wallet', 'wallet', 'wallet', \App\Services\WalletService::on() || \App\Services\StaffMealService::allowance($u) > 0 || \App\Models\StaffWalletEntry::where('user_id', $u->id)->exists()],
+                ['My wallet', 'wallet', 'wallet', WalletService::on() || StaffMealService::allowance($u) > 0 || StaffWalletEntry::where('user_id', $u->id)->exists()],
                 ['Shift swaps', 'swaps.index', 'repeat', $p('shifts.swap', 'shifts.manage')],
                 ['My referral sales', 'members.mine', 'chart', (bool) $u->member_type],
             ],
@@ -59,17 +65,17 @@ class Menu
                 ['POS billing', 'pos', 'monitor', $p('pos.sell')],
                 ['Kitchen display', 'pos.kds', 'tv', $p('pos.kds')],
                 ['POS orders', 'pos.orders', 'list', $p('pos.sell', 'pos.void')],
-                ['Table calls', 'calls.index', 'bell', \App\Services\QrOrderService::on() && $p('pos.table_calls')],
-                ['Table QR codes', 'qr.codes', 'grid', \App\Services\QrOrderService::on() && $p('pos.qr_codes')],
+                ['Table calls', 'calls.index', 'bell', QrOrderService::on() && $p('pos.table_calls')],
+                ['Table QR codes', 'qr.codes', 'grid', QrOrderService::on() && $p('pos.qr_codes')],
                 ['Table waiters', 'tables.waiters', 'users', $p('pos.table_waiters') && $u->featureOn('pos.core')],
-                ['Home delivery', 'delivery.index', 'truck', \App\Support\Delivery::canView($u)],
-                ['Delivery report', 'delivery.report', 'chart', \App\Support\Delivery::on() && $p('delivery.manage', 'payroll.manage', 'delivery.order')],
+                ['Home delivery', 'delivery.index', 'truck', Delivery::canView($u)],
+                ['Delivery report', 'delivery.report', 'chart', Delivery::on() && $p('delivery.manage', 'payroll.manage', 'delivery.order')],
                 ['Day summary', 'pos.summary', 'chart', $p('pos.void', 'reports.management', 'acc.view') && $u->featureOn('pos.core')],
             ],
             'People & HR' => [
                 ['Team attendance', 'attendance.team', 'users', $p('attendance.team_view')],
-                ['Face attendance', 'faces.index', 'eye', $p('attendance.team_view') && \App\Support\AttendanceRules::faceOn()],
-                ['Live tracking', 'tracking', 'map', $p('attendance.team_view') && \App\Services\TrackingService::on() && ($u->isGroupWide() || $u->location?->type === 'BRANCH')],
+                ['Face attendance', 'faces.index', 'eye', $p('attendance.team_view') && AttendanceRules::faceOn()],
+                ['Live tracking', 'tracking', 'map', $p('attendance.team_view') && TrackingService::on() && ($u->isGroupWide() || $u->location?->type === 'BRANCH')],
                 ['Attendance report', 'attendance.report', 'calendar', $p('attendance.team_view', 'attendance.manage')],
                 ['Roster', 'roster', 'grid', $p('shifts.manage')],
                 ['Proxy check-in', 'proxy', 'link', $p('attendance.proxy_grant')],
@@ -102,22 +108,23 @@ class Menu
                 ['Money accounts', ['crud.index', 'money_accounts'], 'bank', ($admin && $on('acc.core', 'purchase.core', 'pos.core', 'payroll.run')) || $p('acc.manage')],
                 ['Dining tables', ['crud.index', 'dining_tables'], 'grid', $admin && $on('pos.core')],
                 ['Roles & permissions', 'setup.roles', 'shield', $admin],
-                ['Staff meal allowance', 'setup.staff_meals', 'wallet', (bool) $u->is_super_admin && \App\Services\StaffMealService::on()],
+                ['Staff meal allowance', 'setup.staff_meals', 'wallet', (bool) $u->is_super_admin && StaffMealService::on()],
                 ['Approval flows', 'setup.rules', 'check', $admin],
                 ['Delegations', 'setup.delegations', 'link', $admin],
                 ['Profit share rules', 'share.rules', 'money', $admin || $p('acc.manage')],
                 ['Members & owners', 'members.index', 'users', $p('members.manage')],
                 ['Commission rates', 'members.rules', 'money', $p('members.manage')],
-                ['Company settings', 'setup.settings', 'cog', \App\Support\Features::canCompanySettings($u)],
+                ['Sales backup', 'backup.index', 'box', SalesBackup::canView($u)],
+                ['Company settings', 'setup.settings', 'cog', Features::canCompanySettings($u)],
             ],
             'Super Admin' => [
                 ['Modules & features', 'super.features', 'toggle', $u->is_super_admin],
                 ['Company admins', 'super.admins', 'shield', $u->is_super_admin],
                 ['Payment methods', ['crud.index', 'payment_methods'], 'money', $u->is_super_admin],
                 ['Audit log', 'super.audit', 'eye', $u->is_super_admin],
-                ['Website keys', 'super.keys', 'link', $u->is_super_admin && ! \App\Support\DemoDb::active()],
+                ['Website keys', 'super.keys', 'link', $u->is_super_admin && ! DemoDb::active()],
                 ['Demo accounts', 'super.demo', 'users', $u->is_super_admin],
-                ['Demo & production', 'super.demodb', 'toggle', $u->is_super_admin && ! \App\Support\DemoDb::active()],
+                ['Demo & production', 'super.demodb', 'toggle', $u->is_super_admin && ! DemoDb::active()],
                 ['App errors', 'super.app_errors', 'eye', $u->is_super_admin],
             ],
         ];

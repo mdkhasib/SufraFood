@@ -188,6 +188,7 @@ return [
     'self_permissions' => ['tasks.view_own', 'shifts.view_own', 'shifts.swap', 'attendance.self', 'attendance.correction_request', 'leave.request', 'payroll.view_own', 'payroll.advance_request', 'kpi.view_own'],
 
     'settings' => [
+        'backup.mode' => 'OFF', // OFF | MAIN = sends its sales to backup.url | BACKUP = receives them
         'company.email' => 'info@sufrafood.com',
         'web.url' => 'https://sufrafood.com', // the public website: card check and digital card links point here
         'cards.valid_months' => 12,

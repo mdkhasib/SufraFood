@@ -2,24 +2,35 @@
 
 use App\Http\Controllers\Api\AttendanceController as A;
 use App\Http\Controllers\Api\AuthController as Auth;
+use App\Http\Controllers\Api\BackupController;
 use App\Http\Controllers\Api\OpsController as Ops;
 use App\Http\Controllers\Api\PeopleController as People;
+use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\PurchaseController as Pur;
 use App\Http\Controllers\Api\RequisitionController as Req;
+use App\Http\Controllers\Api\SiteController;
 use App\Http\Controllers\Api\StaffController as Staff;
+use App\Models\AppError;
+use App\Models\AppNotification;
+use App\Models\Task;
+use App\Services\TrackingService;
+use App\Support\Brand;
+use App\Support\DemoDb;
+use App\Support\Features;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [Auth::class, 'login'])->middleware('throttle:20,1');
 // the app reports errors it meets (camera, face scan …) — also before sign-in
-Route::post('/app-errors', function (\Illuminate\Http\Request $r) {
+Route::post('/app-errors', function (Request $r) {
     $u = auth('sanctum')->user();
-    \App\Models\AppError::create(['user_id' => $u?->id, 'where' => mb_substr((string) $r->input('where', 'app'), 0, 60), 'message' => mb_substr((string) $r->input('message', ''), 0, 8000),
+    AppError::create(['user_id' => $u?->id, 'where' => mb_substr((string) $r->input('where', 'app'), 0, 60), 'message' => mb_substr((string) $r->input('message', ''), 0, 8000),
         'device' => mb_substr((string) $r->input('device', ''), 0, 190) ?: null, 'app_version' => mb_substr((string) $r->input('version', ''), 0, 20) ?: null]);
 
     return ['ok' => true];
 })->middleware('throttle:30,1');
 Route::get('/ping', fn () => ['ok' => true, 'app' => config('app.name'), 'time' => now()->toIso8601String()]);
-Route::get('/branding', fn () => ['name' => \App\Support\Brand::name(), 'name_bn' => \App\Support\Features::setting('company.name_bn'), 'tagline' => \App\Support\Features::setting('company.tagline'), 'logo' => \App\Support\Brand::logoUrl(), 'initials' => \App\Support\Brand::initials(), 'demo_mode' => \App\Support\DemoDb::modeOn()]);
+Route::get('/branding', fn () => ['name' => Brand::name(), 'name_bn' => Features::setting('company.name_bn'), 'tagline' => Features::setting('company.tagline'), 'logo' => Brand::logoUrl(), 'initials' => Brand::initials(), 'demo_mode' => DemoDb::modeOn()]);
 
 // the newest Android app on this server: the app's profile shows "Update" when its own build is older
 Route::get('/app-version', function () {
@@ -32,21 +43,27 @@ Route::get('/app-version', function () {
         'ready' => $ready, 'size' => $size, 'url' => route('apk')];
 });
 
+// ---------- backup server: the main server sends its sales here (Company settings → Backup server) ----------
+Route::middleware(['throttle:120,1', 'backup.key'])->prefix('backup')->controller(BackupController::class)->group(function () {
+    Route::get('/ping', 'ping');
+    Route::post('/sales', 'store');
+});
+
 // ---------- websites: public information (site key only) ----------
 Route::middleware('site')->prefix('site')->group(function () {
-    Route::get('/company', [\App\Http\Controllers\Api\SiteController::class, 'company']);
-    Route::get('/brands', [\App\Http\Controllers\Api\SiteController::class, 'brands']);
-    Route::get('/branches', [\App\Http\Controllers\Api\SiteController::class, 'branches']);
-    Route::get('/people', [\App\Http\Controllers\Api\SiteController::class, 'people']);
-    Route::get('/people/{slug}', [\App\Http\Controllers\Api\SiteController::class, 'digitalCard']);
-    Route::get('/cards/verify/{code}', [\App\Http\Controllers\Api\SiteController::class, 'verify']);
+    Route::get('/company', [SiteController::class, 'company']);
+    Route::get('/brands', [SiteController::class, 'brands']);
+    Route::get('/branches', [SiteController::class, 'branches']);
+    Route::get('/people', [SiteController::class, 'people']);
+    Route::get('/people/{slug}', [SiteController::class, 'digitalCard']);
+    Route::get('/cards/verify/{code}', [SiteController::class, 'verify']);
 });
 // a picture tag cannot send a key: these links carry a signature instead
-Route::get('/site/portrait/{profile}', [\App\Http\Controllers\Api\SiteController::class, 'portrait'])->name('site.portrait')->middleware('signed');
+Route::get('/site/portrait/{profile}', [SiteController::class, 'portrait'])->name('site.portrait')->middleware('signed');
 
 // ---------- website portal: sign in (site key), then the person's own token ----------
-Route::post('/portal/login', [\App\Http\Controllers\Api\PortalController::class, 'login'])->middleware('site:portal');
-Route::middleware(['site:portal', 'auth:sanctum', 'portal.token'])->prefix('portal')->controller(\App\Http\Controllers\Api\PortalController::class)->group(function () {
+Route::post('/portal/login', [PortalController::class, 'login'])->middleware('site:portal');
+Route::middleware(['site:portal', 'auth:sanctum', 'portal.token'])->prefix('portal')->controller(PortalController::class)->group(function () {
     Route::post('/password', 'password')->middleware('throttle:10,15');
     Route::get('/me', 'me');
     Route::get('/cards', 'cards');
@@ -55,7 +72,7 @@ Route::middleware(['site:portal', 'auth:sanctum', 'portal.token'])->prefix('port
     Route::get('/change-requests', 'changeRequests');
     Route::post('/change-requests', 'createChangeRequest')->middleware('throttle:20,60');
     // the full name: PHP has a built-in class called Directory
-    Route::get('/directory', [\App\Http\Controllers\Api\PortalController::class, 'directory']);
+    Route::get('/directory', [PortalController::class, 'directory']);
     Route::post('/letters', 'letter')->middleware('throttle:30,60');
     Route::post('/erp-link', 'erpLink')->middleware('throttle:10,1');
 });
@@ -68,13 +85,13 @@ Route::middleware(['auth:sanctum', 'portal.token'])->group(function () {
     Route::post('/me/language', [Auth::class, 'language']);
     Route::get('/home', [Auth::class, 'home']);
     // the app asks this every 30 s and rings for what is new
-    Route::get('/alerts', function (\Illuminate\Http\Request $r) {
+    Route::get('/alerts', function (Request $r) {
         $u = $r->user();
 
         return [
-            'tasks' => \App\Models\Task::where('assignee_id', $u->id)->where('status', 'ASSIGNED')->latest('id')->limit(20)->get()
+            'tasks' => Task::where('assignee_id', $u->id)->where('status', 'ASSIGNED')->latest('id')->limit(20)->get()
                 ->map(fn ($t) => ['id' => $t->id, 'title' => app()->getLocale() === 'bn' && $t->title_bn ? $t->title_bn : $t->title]),
-            'notifications' => \App\Models\AppNotification::where('user_id', $u->id)->whereNull('read_at')->latest('id')->limit(20)->get(['id', 'title', 'body']),
+            'notifications' => AppNotification::where('user_id', $u->id)->whereNull('read_at')->latest('id')->limit(20)->get(['id', 'title', 'body']),
         ];
     });
     Route::get('/notifications', [Auth::class, 'notifications']);
@@ -147,7 +164,7 @@ Route::middleware(['auth:sanctum', 'portal.token'])->group(function () {
     Route::get('/waiter/referral', [Staff::class, 'referral']);
     Route::get('/member', [Staff::class, 'member']);
     // on-duty position (branch geofence): the app sends it every few minutes while checked in
-    Route::post('/track', fn (\Illuminate\Http\Request $r) => \App\Services\TrackingService::ping($r->user(), (float) $r->validate(['lat' => 'required|numeric|between:-90,90', 'lng' => 'required|numeric|between:-180,180'])['lat'], (float) $r->input('lng'), $r->filled('accuracy') ? (float) $r->input('accuracy') : null))->middleware('throttle:30,1');
+    Route::post('/track', fn (Request $r) => TrackingService::ping($r->user(), (float) $r->validate(['lat' => 'required|numeric|between:-90,90', 'lng' => 'required|numeric|between:-180,180'])['lat'], (float) $r->input('lng'), $r->filled('accuracy') ? (float) $r->input('accuracy') : null))->middleware('throttle:30,1');
     Route::get('/my-wallet', [Staff::class, 'wallet']);
     Route::post('/my-wallet/withdraw', [Staff::class, 'withdraw']);
     Route::post('/me/payout', [Staff::class, 'payout']);

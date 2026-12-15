@@ -75,6 +75,7 @@
         <template x-for="o in myOpen()" :key="o.lid"><button class="btn btn-sm mr-1 mb-1 bg-amber-100 text-amber-900" @click="loadLocal(o)" x-text="'📴 '+o.ref+' · '+(o.table_name || o.order_type)+' · ৳'+Math.round(o.total)"></button></template>
       </div>
     </div>
+    @include('pos._last-sales')
   </div>
   <div class="lg:col-span-2">
     <div class="card p-4 sticky top-16">
@@ -228,7 +229,7 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
     const j=await this.req('{{ route('pos.staff_meal') }}',{staff_ids:this.picked().map(p=>p.id), lines:this.lines.map(l=>({item_id:l.item_id,qty:l.qty}))});
     if(j && j.offline) return this.fail('Server not reachable.');
     if(j && j.order){ for(const p of this.cfg.staff) if(j.used[p.id]!==undefined) p.used=j.used[p.id];
-      if(this.cfg.kot_print) this.printKot(j.order.id); const m=j.message; this.reset(); this.type='DINE_IN'; this.err=false; this.msg='✓ '+m } },
+      if(this.cfg.kot_print) this.printKot(j.order.id); const m=j.message; this.reset(); this.type='DINE_IN'; this.err=false; this.msg='✓ '+m; window.dispatchEvent(new Event('pos-sale')) } },
   // ---------- helpers ----------
   mine(){ return this.outbox.filter(o=>o.user_id===this.cfg.user.id) },
   myOpen(){ return this.localOpen.filter(o=>o.user_id===this.cfg.user.id) },
@@ -336,7 +337,7 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
     const tend=this.pays.reduce((s,p)=>s+(+p.amount||0),0), chg=this.change();
     const j=await this.req('{{ url('/pos/orders') }}/'+this.orderId+'/pay',{payments:this.pays});
     if(j && j.offline) return this.cfg.offline ? this.localPay(this._server) : this.fail('Server not reachable.');
-    if(j){ this.serverOpen=this.serverOpen.filter(o=>o.id!==this.orderId); window.open(j.receipt+'?tendered='+tend,'_blank','width=400,height=650'); const m=this.msg; this.reset(); this.msg=m+(chg>0.009?' · Change ৳'+chg.toFixed(2):'') } },
+    if(j){ this.serverOpen=this.serverOpen.filter(o=>o.id!==this.orderId); window.open(j.receipt+'?tendered='+tend,'_blank','width=400,height=650'); const m=this.msg; this.reset(); this.msg=m+(chg>0.009?' · Change ৳'+chg.toFixed(2):''); window.dispatchEvent(new Event('pos-sale')) } },
   /** Take the money with no network: the bill is printed now and synced later. */
   localPay(server){
     let o = this.isLocal() ? this.localOpen.find(x=>x.lid===this.orderId) : null;
@@ -383,7 +384,7 @@ function pos(){ const P = window.PosOffline; const firstPm = '{{ $methods->first
       this.outbox=this.outbox.filter(o=>!done.has(o.uuid)).map(o=>errs[o.uuid] ? {...o,error:errs[o.uuid]} : o);
       P.save('outbox', this.outbox);
       this.lastSync=new Date().toISOString(); P.set('lastSync', this.lastSync);
-      this.syncErr=Object.keys(errs).length>0; this.syncMsg='✓ '+j.message+(auto ? ' (auto)' : '');
+      this.syncErr=Object.keys(errs).length>0; this.syncMsg='✓ '+j.message+(auto ? ' (auto)' : ''); window.dispatchEvent(new Event('pos-sale'));
     } finally{ this.syncing=false }
   },
   canClose(){

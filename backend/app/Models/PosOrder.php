@@ -8,10 +8,20 @@ class PosOrder extends Model
 {
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        // a bill that changes after it went to the backup server must go again
+        static::updating(function (self $o) {
+            if ($o->backed_up_at && $o->isDirty(['status', 'subtotal', 'discount', 'service_charge', 'vat', 'total', 'paid_at', 'void_reason', 'cashier_id'])) {
+                $o->backed_up_at = null;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
-            'paid_at' => 'datetime',
+            'paid_at' => 'datetime', 'backed_up_at' => 'datetime',
             'kot_sent' => 'boolean',
             'shares_paid' => 'boolean', 'commission_paid' => 'boolean',
             'rider_assigned_at' => 'datetime',
