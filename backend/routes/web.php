@@ -17,8 +17,10 @@ use App\Http\Controllers\Web\FaceController;
 use App\Http\Controllers\Web\HrController;
 use App\Http\Controllers\Web\InventoryController;
 use App\Http\Controllers\Web\MemberController;
+use App\Http\Controllers\Web\ModulePlanController;
 use App\Http\Controllers\Web\PosController;
 use App\Http\Controllers\Web\PurchaseController;
+use App\Http\Controllers\Web\ReportsController;
 use App\Http\Controllers\Web\RequisitionController;
 use App\Http\Controllers\Web\SalesReportController;
 use App\Http\Controllers\Web\SetupController;
@@ -105,6 +107,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/website-keys', [WebsiteController::class, 'keys'])->name('keys');
         Route::post('/website-keys', [WebsiteController::class, 'saveKey'])->name('keys.save');
         Route::post('/website-keys/{client}', [WebsiteController::class, 'updateKey'])->name('keys.update');
+        Route::get('/start-up-plan', [ModulePlanController::class, 'index'])->name('plan');
+        Route::post('/start-up-plan/opening', [ModulePlanController::class, 'opening'])->name('plan.opening');
+        Route::post('/start-up-plan/{stage}/start', [ModulePlanController::class, 'start'])->name('plan.start');
+        Route::post('/start-up-plan/{stage}/pause', [ModulePlanController::class, 'stop'])->name('plan.stop');
         Route::get('/features', [AdminController::class, 'features'])->name('features');
         Route::post('/features/{feature}', [AdminController::class, 'updateFeature'])->name('features.update');
         Route::post('/features-bulk', [AdminController::class, 'bulk'])->name('features.bulk');
@@ -307,6 +313,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/assets/{asset}', [AssetController::class, 'show'])->name('assets.show')->middleware('perm:assets.view|assets.manage');
     Route::post('/assets/{asset}', [AssetController::class, 'act'])->name('assets.act')->middleware('perm:assets.view|assets.manage');
     Route::post('/qr-codes/{table}/new', [TableCallController::class, 'regenerate'])->name('qr.regenerate')->middleware('perm:pos.qr_codes');
+    Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
+    Route::get('/reports/product-sales', [ReportsController::class, 'products'])->name('reports.products')->middleware('perm:pos.report');
+    Route::get('/reports/stock-summary', [ReportsController::class, 'stock'])->name('reports.stock')->middleware('perm:inventory.view|reports.management');
     Route::get('/pos/sales-report', [SalesReportController::class, 'index'])->name('pos.sales_report')->middleware('perm:pos.report');
     Route::get('/pos/summary', [PosController::class, 'summary'])->name('pos.summary')->middleware('perm:pos.void|reports.management|acc.view');
 

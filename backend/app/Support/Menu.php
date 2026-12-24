@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Controllers\Web\ReportsController;
 use App\Models\StaffWalletEntry;
 use App\Models\User;
 use App\Services\QrOrderService;
@@ -34,6 +35,13 @@ class Menu
                 ['My wallet', 'wallet', 'wallet', WalletService::on() || StaffMealService::allowance($u) > 0 || StaffWalletEntry::where('user_id', $u->id)->exists()],
                 ['Shift swaps', 'swaps.index', 'repeat', $p('shifts.swap', 'shifts.manage')],
                 ['My referral sales', 'members.mine', 'chart', (bool) $u->member_type],
+            ],
+            'Reports' => [
+                ['All reports', 'reports.index', 'chart', ReportsController::canView($u)],
+                ['Branch sales report', 'pos.sales_report', 'chart', $p('pos.report')],
+                ['Product sales', 'reports.products', 'chart', $p('pos.report')],
+                ['Stock summary', 'reports.stock', 'box', $p('inventory.view', 'reports.management') && $u->featureOn('inventory.stock')],
+                ['Profit & loss', ['acc.report', 'pnl'], 'money', $p('acc.view')],
             ],
             'Team & Org' => [
                 ['Org chart', 'org', 'users', $p('teams.view')],
@@ -119,6 +127,7 @@ class Menu
                 ['Company settings', 'setup.settings', 'cog', Features::canCompanySettings($u)],
             ],
             'Super Admin' => [
+                ['Start-up plan', 'super.plan', 'check', $u->is_super_admin],
                 ['Modules & features', 'super.features', 'toggle', $u->is_super_admin],
                 ['Company admins', 'super.admins', 'shield', $u->is_super_admin],
                 ['Payment methods', ['crud.index', 'payment_methods'], 'money', $u->is_super_admin],

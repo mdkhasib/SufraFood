@@ -47,7 +47,7 @@ class QrOrderingTest extends GroupOpsTestCase
         $this->assertSame('OPEN', $o->status);
         $this->assertEquals(round((2 * $biryani->sale_price + 3 * $naan->sale_price) * 1.05, 2), $o->total);
         $this->assertStringContainsString('less spicy', $o->lines->first()->note);
-        $this->assertSame(\App\Services\PosService::currentShift($this->u('E-2011'))->id, $o->cashier_shift_id);
+        $this->assertSame(PosService::currentShift($this->u('E-2011'))->id, $o->cashier_shift_id);
 
         // cashier, branch manager and floor manager are alerted; a kitchen helper is not
         foreach (['E-2011', 'E-2001', 'E-2002'] as $code) {
@@ -157,7 +157,7 @@ class QrOrderingTest extends GroupOpsTestCase
     {
         $t = $this->gulTable('T1');
         $gul = Location::where('code', 'BR-GUL')->first();
-        $this->actingAs($this->u('E-2001'))->get(route('qr.codes'))->assertOk()->assertSee('/t/'.$t->qr_token, false)->assertSee('/b/'.$gul->qr_token, false)->assertSee('Scan to see the menu');
+        $this->actingAs($this->u('E-2001'))->get(route('qr.codes'))->assertOk()->assertSee('/t/'.$t->qr_token, false)->assertSee('/b/'.$gul->qr_token, false)->assertSee('Scan with your phone camera');
         $this->get(route('home'))->assertSee('Table QR codes')->assertSee('Table calls');
 
         // new code: the old sticker stops working

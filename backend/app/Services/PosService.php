@@ -10,7 +10,9 @@ use App\Models\PaymentMethod;
 use App\Models\PosOrder;
 use App\Models\PosPayment;
 use App\Models\User;
+use App\Support\Delivery;
 use App\Support\Features;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class PosService
@@ -48,7 +50,7 @@ class PosService
             throw new BizException('Add items to the order.');
         }
         // home delivery from the counter: needs the customer's phone + address; it then goes to the delivery board
-        $delivery = ($data['order_type'] ?? 'DINE_IN') === 'DELIVERY' && \App\Support\Delivery::on();
+        $delivery = ($data['order_type'] ?? 'DINE_IN') === 'DELIVERY' && Delivery::on();
         $cust = $delivery ? DeliveryService::customerFields($data) : ['customer_phone' => $data['customer_phone'] ?? null];
 
         $extra = static::waiterAndReferral($data, $shift->location_id);
@@ -173,7 +175,7 @@ class PosService
                 $head['customer_phone'] = trim((string) $data['customer_phone']) ?: null;
             }
             $wasDelivery = (bool) $o->delivery_status;
-            if ($type === 'DELIVERY' && \App\Support\Delivery::on()) {
+            if ($type === 'DELIVERY' && Delivery::on()) {
                 $head += DeliveryService::customerFields(array_merge($o->only('customer_phone', 'customer_name', 'delivery_address', 'delivery_area', 'delivery_note'), array_filter($data, fn ($v) => $v !== null)));
                 if (! $wasDelivery) {
                     $head += ['payment_mode' => 'COD', 'delivery_status' => $o->lines()->whereIn('kot_status', ['NEW', 'HOLD'])->exists() ? 'COOKING' : 'READY'];
@@ -187,7 +189,7 @@ class PosService
             $o->update($head + static::waiterAndReferral($data, $o->location_id));
             $sub = (float) $o->lines()->sum('total');
             static::price($o, $u, $sub, (float) ($data['discount'] ?? $o->manualDiscount()));
-            if ($type === 'DELIVERY' && ! $wasDelivery && \App\Support\Delivery::on()) {
+            if ($type === 'DELIVERY' && ! $wasDelivery && Delivery::on()) {
                 DeliveryService::afterPlaced($o->fresh(), $u);
             }
             if ($removed) {
@@ -267,12 +269,12 @@ class PosService
             throw new BizException('Paid ৳'.number_format($sum, 2).' is less than total ৳'.number_format($o->total, 2).'.');
         }
         $change = round($sum - $o->total, 2);
-        $at = $at ? \Illuminate\Support\Carbon::parse($at) : now();
+        $at = $at ? Carbon::parse($at) : now();
         // a QR (table) bill or a bill with no shift is paid into the shift of the cashier who takes the money
         if ((in_array($o->source, ['QR', 'WAITER']) || ! $o->cashier_shift_id) && ($s = static::currentShift($u)) && $s->location_id === $o->location_id) {
             $o->update(['cashier_id' => $u->id, 'cashier_shift_id' => $s->id]);
         }
-        DB::transaction(function () use ($o, $u, $payments, $change, $at) {
+        DB::transaction(function () use ($o, $payments, $change, $at) {
             $moneyLines = [];
             foreach ($payments as $p) {
                 $pm = PaymentMethod::findOrFail($p['payment_method_id']);
@@ -319,7 +321,7 @@ class PosService
     public static function useStock(PosOrder $o, string $type): float
     {
         $cost = 0;
-        if (Features::enabled('pos.recipe_deduction', $o->location_id)) {
+        if (Features::enabled('pos.recipe_deduction', $o->location_id) && Features::enabled('inventory.stock', $o->location_id, true)) {
             foreach ($o->lines()->with('item.recipe.lines.item')->get() as $l) {
                 $recipe = $l->item->recipe;
                 if (! $recipe) {
