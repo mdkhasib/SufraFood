@@ -10,7 +10,17 @@ use App\Models\Location;
 use App\Models\PaymentMethod;
 use App\Models\PosOrder;
 use App\Models\PosOrderLine;
+use App\Services\Audit;
+use App\Services\DeliveryService;
+use App\Services\MemberService;
 use App\Services\PosService;
+use App\Services\PosSyncService;
+use App\Services\QrOrderService;
+use App\Services\StaffMealService;
+use App\Services\TableWaiterService;
+use App\Services\WaiterOrderService;
+use App\Support\Brand;
+use App\Support\Delivery;
 use App\Support\Features;
 use Illuminate\Http\Request;
 
@@ -26,21 +36,21 @@ class PosController extends Controller
         $methods = PaymentMethod::where('active', true)->get(['id', 'name', 'type']);
         $open = $shift ? PosOrder::with('lines.item', 'table', 'waiter', 'referrer')->where(fn ($w) => $w->where('cashier_shift_id', $shift->id)->orWhere(fn ($x) => $x->where('location_id', $shift->location_id)->whereIn('source', ['QR', 'WAITER'])))->where('status', 'OPEN')->where(fn ($w) => $w->whereNull('delivery_status')->orWhereIn('delivery_status', ['COOKING', 'READY']))->get() : collect();
         $branches = $u->isGroupWide() ? Location::where('type', 'BRANCH')->get() : collect();
-        $cfg = ['vat' => (float) Features::setting('pos.vat_percent', 5), 'sc' => (float) Features::setting('pos.service_charge_percent', 0), 'discount_limit' => $u->is_super_admin ? 100 : (float) ($u->discount_limit ?? 0), 'delivery' => \App\Support\Delivery::on(), 'qr' => (\App\Services\QrOrderService::on() || \App\Services\WaiterOrderService::on()) && $u->hasPerm('pos.table_calls'),
+        $cfg = ['vat' => (float) Features::setting('pos.vat_percent', 5), 'sc' => (float) Features::setting('pos.service_charge_percent', 0), 'discount_limit' => $u->is_super_admin ? 100 : (float) ($u->discount_limit ?? 0), 'delivery' => Delivery::on(), 'qr' => (QrOrderService::on() || WaiterOrderService::on()) && $u->hasPerm('pos.table_calls'),
             'offline' => (bool) (int) Features::setting('pos.offline_enabled', 1), 'sync_minutes' => max(1, (int) Features::setting('pos.sync_minutes', 10)),
             'user' => ['id' => $u->id, 'code' => $u->employee_code, 'name' => $u->name], 'location_id' => $shift?->location_id,
             'receipt' => $shift ? static::receiptCfg($shift->location) : null];
         $deliveriesOpen = $cfg['delivery'] ? PosOrder::where('location_id', $shift?->location_id ?? $u->location_id)->where(fn ($w) => $w->whereIn('delivery_status', ['COOKING', 'READY'])->whereNull('rider_id')->orWhere(fn ($x) => $x->where('delivery_status', 'DELIVERED')->where('status', 'OPEN')))->count() : 0;
 
         // waiters the cashier can put on a bill (table waiters first)
-        $waiters = $shift ? \App\Services\TableWaiterService::candidates($shift->location_id)->map(fn ($w) => ['id' => $w->id, 'name' => $w->name])->values() : collect();
-        $cfg['referral'] = \App\Services\MemberService::on();
-        $cfg['member_rates'] = $cfg['referral'] ? \App\Services\MemberService::ratesForPos() : [];
+        $waiters = $shift ? TableWaiterService::candidates($shift->location_id)->map(fn ($w) => ['id' => $w->id, 'name' => $w->name])->values() : collect();
+        $cfg['referral'] = MemberService::on();
+        $cfg['member_rates'] = $cfg['referral'] ? MemberService::ratesForPos() : [];
         $cfg['max_pct'] = PosService::maxDiscountPercent();
         $cfg['max_amt'] = max(0, (float) Features::setting('pos.max_discount_amount', 0));
         $cfg['kot_print'] = (bool) (int) Features::setting('pos.kot_print', 1);
-        $cfg['staff_meal'] = $shift && \App\Services\StaffMealService::on();
-        $cfg['staff'] = $cfg['staff_meal'] ? \App\Services\StaffMealService::branchStaff($shift->location_id) : [];
+        $cfg['staff_meal'] = $shift && StaffMealService::on();
+        $cfg['staff'] = $cfg['staff_meal'] ? StaffMealService::branchStaff($shift->location_id) : [];
 
         return view('pos.index', compact('shift', 'menu', 'tables', 'methods', 'open', 'cfg', 'branches', 'deliveriesOpen', 'waiters'));
     }
@@ -49,10 +59,10 @@ class PosController extends Controller
     protected static function receiptCfg(?Location $loc): array
     {
         $S = fn ($k, $d = null) => Features::setting($k, $d);
-        $logo = (int) $S('receipt.show_logo', 1) ? \App\Support\Brand::logoData($loc) : null;
+        $logo = (int) $S('receipt.show_logo', 1) ? Brand::logoData($loc) : null;
 
         return [
-            'name' => $S('company.name'), 'tagline' => $S('company.tagline'), 'branch' => $loc?->name,
+            'name' => Brand::branchName($loc), 'tagline' => $S('company.tagline'), 'branch' => $loc?->name,
             'address' => (int) $S('receipt.show_address', 1) ? ($loc?->address ?: $S('company.address')) : null,
             'phone' => (int) $S('receipt.show_phone', 1) ? ($loc?->phone ?: $S('company.phone')) : null,
             'vat_reg' => (int) $S('receipt.show_vat_reg', 1) ? $S('company.vat_reg') : null,
@@ -73,7 +83,7 @@ class PosController extends Controller
     /** Offline bills from this POS computer → real sales (idempotent by bill id). */
     public function sync(Request $r)
     {
-        $res = \App\Services\PosSyncService::sync($r->user(), (array) $r->input('orders', []));
+        $res = PosSyncService::sync($r->user(), (array) $r->input('orders', []));
         $ok = count(array_filter($res, fn ($x) => $x['ok']));
 
         return ['message' => $ok.' of '.count($res).' offline bill(s) synced', 'results' => $res];
@@ -104,10 +114,10 @@ class PosController extends Controller
     public function staffMeal(Request $r)
     {
         // staff_id: a POS screen opened before meals could be shared
-        $o = \App\Services\StaffMealService::create($r->user(), (array) $r->input('staff_ids', $r->input('staff_id')), (array) $r->input('lines', []));
-        $used = $o->mealShares->mapWithKeys(fn ($s) => [$s->user_id => \App\Services\StaffMealService::used($s->user_id)]);
+        $o = StaffMealService::create($r->user(), (array) $r->input('staff_ids', $r->input('staff_id')), (array) $r->input('lines', []));
+        $used = $o->mealShares->mapWithKeys(fn ($s) => [$s->user_id => StaffMealService::used($s->user_id)]);
         $who = $o->mealShares->count() === 1
-            ? $o->eaterNames().' has ৳'.number_format(\App\Services\StaffMealService::today($o->mealShares[0]->user)['left']).' left today'
+            ? $o->eaterNames().' has ৳'.number_format(StaffMealService::today($o->mealShares[0]->user)['left']).' left today'
             : '৳'.number_format($o->mealShares[0]->amount, 2).' each from '.$o->eaterNames();
 
         return response()->json(['message' => 'Staff meal '.$o->number.' sent to the kitchen · '.$who, 'order' => $o, 'used' => $used]);
@@ -119,7 +129,7 @@ class PosController extends Controller
         $o = PosService::updateOrder($order, $r->user(), $r->only('order_type', 'dining_table_id', 'customer_phone', 'customer_name', 'delivery_address', 'delivery_area', 'delivery_note', 'discount', 'lines', 'waiter_id', 'referral', 'referral_mode'));
         $msg = 'Bill '.$o->number.' updated';
         if ($r->boolean('send_kot') && ! $o->kot_sent) {
-            $o = \App\Services\WaiterOrderService::sendKot($o, $r->user())->load('waiter', 'referrer');
+            $o = WaiterOrderService::sendKot($o, $r->user())->load('waiter', 'referrer');
             $msg .= ' · KOT sent to the kitchen';
         }
 
@@ -154,6 +164,24 @@ class PosController extends Controller
         abort_unless($u->isGroupWide() || $order->location_id === $u->location_id || $order->cashier_id === $u->id, 403);
 
         return view('pos.receipt', ['o' => $order->load('lines.item', 'payments.paymentMethod', 'location', 'cashier', 'table'), 'tendered' => (float) $r->query('tendered', 0)]);
+    }
+
+    /** Buyer name, BIN and address on a paid bill's VAT tax invoice (Mushak-6.3), for a company that asks for a VAT challan. */
+    public function buyer(Request $r, PosOrder $order)
+    {
+        $u = $r->user();
+        abort_unless($u->isGroupWide() || $order->location_id === $u->location_id || $order->cashier_id === $u->id, 403);
+        $data = $r->validate([
+            'buyer_name' => 'nullable|string|max:120',
+            'buyer_bin' => ['nullable', 'string', 'max:30', 'regex:/^[0-9][0-9\- ]{8,}$/'],
+            'buyer_address' => 'nullable|string|max:190',
+        ], ['buyer_bin.regex' => 'The BIN has only numbers (and a dash), like 000123456-0101.']);
+        abort_unless($order->status === 'PAID', 422, 'Only a paid bill is a VAT invoice.');
+        $old = $order->only('buyer_name', 'buyer_bin', 'buyer_address');
+        $order->update(array_map(fn ($v) => $v === null ? null : trim($v), $data));
+        Audit::log('pos.vat_buyer', $order, $old, $data);
+
+        return redirect()->route('pos.receipt', $order);
     }
 
     /** Branch-wise kitchen display: branch staff see their own kitchen; head-office users pick a branch. */
@@ -195,8 +223,8 @@ class PosController extends Controller
     {
         abort_unless($this->canKitchen($r, $line->order), 403);
         $line->update(['kot_status' => 'READY']);
-        \App\Services\DeliveryService::kitchenReady($line->order);
-        \App\Services\TableWaiterService::foodReady($line->order);
+        DeliveryService::kitchenReady($line->order);
+        TableWaiterService::foodReady($line->order);
 
         return ['ok' => true];
     }
@@ -204,7 +232,7 @@ class PosController extends Controller
     /** A waiter took this order in the app: the cashier sends it to the kitchen. */
     public function sendKot(Request $r, PosOrder $order)
     {
-        $o = \App\Services\WaiterOrderService::sendKot($order, $r->user());
+        $o = WaiterOrderService::sendKot($order, $r->user());
 
         return ['ok' => true, 'order' => $o->load('waiter'), 'message' => 'KOT sent to the kitchen'];
     }
@@ -231,8 +259,8 @@ class PosController extends Controller
     {
         abort_unless($this->canKitchen($r, $order), 403);
         $order->lines()->where('kot_status', 'NEW')->update(['kot_status' => 'READY']);
-        \App\Services\DeliveryService::kitchenReady($order->fresh());
-        \App\Services\TableWaiterService::foodReady($order);
+        DeliveryService::kitchenReady($order->fresh());
+        TableWaiterService::foodReady($order);
 
         return ['ok' => true];
     }
@@ -243,6 +271,7 @@ class PosController extends Controller
 
         return $u->isGroupWide() || (int) $u->location_id === (int) $o->location_id;
     }
+
     public function summary(Request $r)
     {
         $u = $r->user();

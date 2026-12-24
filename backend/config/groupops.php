@@ -213,6 +213,7 @@ return [
         'kpi.w_attendance' => 30,
         'orders.cutoff_time' => '20:00',
         'pos.vat_percent' => 5,
+        'vat.mushak_bill' => 1, // paid POS bills print as the Mushak-6.3 tax invoice when the company BIN is entered
         'pos.max_total_discount_percent' => 30, // nobody (cashier discount + member discount together) can go above this % of a bill
         'pos.max_discount_amount' => 0, // and above this many Taka on one bill (0 = no Taka limit)
         'pos.kot_print' => 1, // print a kitchen ticket (KOT) when the cashier sends food to the kitchen

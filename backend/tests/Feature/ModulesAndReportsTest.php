@@ -149,6 +149,12 @@ class ModulesAndReportsTest extends GroupOpsTestCase
             ->assertSee('TABLE '.$table->name)->assertSee('Order by yourself')->assertSee('নিজেই অর্ডার করুন')
             ->assertSee('Call the waiter')->assertSee('ওয়েটার ডাকুন')->assertSee('Ask for the bill')->assertSee('/t/'.$table->qr_token);
 
+        // the header carries the branch's own brand name and logo
+        $brand = $table->location->brand;
+        if ($brand) {
+            $this->get(route('qr.codes', ['location' => $table->location_id]))->assertSee($brand->name)->assertSee((string) $brand->logoUrl(), false);
+        }
+
         $this->setting('qr.allow_order', 0);
         $this->get(route('qr.codes', ['location' => $table->location_id]))->assertOk()->assertDontSee('Order by yourself')->assertSee('Call the waiter');
     }

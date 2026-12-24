@@ -266,6 +266,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/sales-backup/csv', [BackupController::class, 'csv'])->name('backup.csv');
     Route::get('/sales-backup/{sale}', [BackupController::class, 'show'])->name('backup.show')->whereNumber('sale');
     Route::get('/pos/receipt/{order}', [PosController::class, 'receipt'])->name('pos.receipt')->middleware('perm:pos.sell|pos.void');
+    Route::post('/pos/receipt/{order}/buyer', [PosController::class, 'buyer'])->name('pos.buyer')->middleware('perm:pos.sell|pos.void');
     Route::get('/kds', [PosController::class, 'kds'])->name('pos.kds')->middleware('perm:pos.kds');
     Route::get('/kds/feed', [PosController::class, 'kdsFeed'])->name('pos.kds.feed')->middleware('perm:pos.kds');
     Route::post('/kds/{line}/ready', [PosController::class, 'ready'])->name('pos.kds.ready')->middleware('perm:pos.kds');
@@ -315,6 +316,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/qr-codes/{table}/new', [TableCallController::class, 'regenerate'])->name('qr.regenerate')->middleware('perm:pos.qr_codes');
     Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
     Route::get('/reports/product-sales', [ReportsController::class, 'products'])->name('reports.products')->middleware('perm:pos.report');
+    Route::get('/reports/vat-register', [ReportsController::class, 'vat'])->name('reports.vat')->middleware('perm:pos.report');
     Route::get('/reports/stock-summary', [ReportsController::class, 'stock'])->name('reports.stock')->middleware('perm:inventory.view|reports.management');
     Route::get('/pos/sales-report', [SalesReportController::class, 'index'])->name('pos.sales_report')->middleware('perm:pos.report');
     Route::get('/pos/summary', [PosController::class, 'summary'])->name('pos.summary')->middleware('perm:pos.void|reports.management|acc.view');

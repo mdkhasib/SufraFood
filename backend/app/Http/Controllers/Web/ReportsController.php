@@ -9,6 +9,7 @@ use App\Services\ModulePlan;
 use App\Services\ReportsService;
 use App\Services\SalesBackup;
 use App\Services\SalesReport;
+use App\Services\VatMushak;
 use App\Support\Delivery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ class ReportsController extends Controller
             'Sales' => [
                 ['Branch sales report', 'Each branch and each day: cash, card, bKash, Nagad and the total.', 'pos.sales_report', $p('pos.report'), 'pos'],
                 ['Product sales', 'What sells: quantity and money by item, category, cashier, hour or order type.', 'reports.products', $p('pos.report'), 'pos'],
+                ['VAT sales register (Mushak)', 'Every paid bill with value, SD and VAT for the monthly VAT return (Mushak-9.1).', 'reports.vat', $p('pos.report'), 'pos'],
                 ['Day summary', 'One day at every branch: bills, discount, VAT, payment methods.', 'pos.summary', $p('pos.void', 'reports.management', 'acc.view') && $u->featureOn('pos.core'), 'pos'],
                 ['Home delivery report', 'Delivery orders, riders and cash collected.', 'delivery.report', Delivery::on() && $p('delivery.manage', 'payroll.manage', 'delivery.order'), 'pos'],
                 ['Sales backup', 'Bills received from the main server.', 'backup.index', SalesBackup::canView($u), 'pos'],
@@ -87,6 +89,18 @@ class ReportsController extends Controller
         return view('reports.products', [
             'report' => ReportsService::productSales($r->user(), $from, $to, $group, $r->input('branch')),
             'branches' => SalesReport::branches($r->user(), 'own'), 'from' => $from, 'to' => $to, 'month' => $month, 'group' => $group,
+        ]);
+    }
+
+    public function vat(Request $r): View
+    {
+        $r->validate(['month' => 'nullable|date_format:Y-m', 'from' => 'nullable|date', 'to' => 'nullable|date', 'branch' => 'nullable|string|max:120', 'view' => 'nullable|in:days,bills']);
+        [$from, $to, $month] = $this->days($r);
+
+        return view('reports.vat', [
+            'report' => VatMushak::register($r->user(), $from, $to, $r->input('branch')),
+            'branches' => SalesReport::branches($r->user(), 'own'), 'from' => $from, 'to' => $to, 'month' => $month,
+            'show' => $r->input('view', 'days'), 'bin' => VatMushak::bin(), 'mushakOn' => VatMushak::on(),
         ]);
     }
 

@@ -40,6 +40,7 @@ class Menu
                 ['All reports', 'reports.index', 'chart', ReportsController::canView($u)],
                 ['Branch sales report', 'pos.sales_report', 'chart', $p('pos.report')],
                 ['Product sales', 'reports.products', 'chart', $p('pos.report')],
+                ['VAT register (Mushak)', 'reports.vat', 'doc', $p('pos.report')],
                 ['Stock summary', 'reports.stock', 'box', $p('inventory.view', 'reports.management') && $u->featureOn('inventory.stock')],
                 ['Profit & loss', ['acc.report', 'pnl'], 'money', $p('acc.view')],
             ],

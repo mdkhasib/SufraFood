@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Item;
+use App\Models\Location;
 use App\Models\PaymentMethod;
+use App\Models\User;
+use App\Support\Brand;
 use App\Support\Features;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -42,7 +45,7 @@ class BrandingBillTest extends GroupOpsTestCase
         Storage::disk('public')->assertExists($logo);
         $this->assertSame('58', (string) Features::setting('receipt.paper'));
         $this->assertSame(0, (int) Features::setting('receipt.show_cashier'));
-        $this->assertNotNull(\App\Support\Brand::logoUrl());
+        $this->assertNotNull(Brand::logoUrl());
 
         // preview renders the logo inline and the 58 mm width
         $this->get(route('setup.bill.preview'))->assertOk()->assertSee('data:image/png;base64', false)->assertSee('48mm', false)->assertSee('Best kacchi in town');
@@ -63,23 +66,23 @@ class BrandingBillTest extends GroupOpsTestCase
         $this->assertStringContainsString('/img/brand/logo.png?v=', $this->getJson('/api/branding')->assertOk()->json('logo'));
         $this->get(route('login'))->assertOk()->assertSee('/img/brand/logo.png', false)->assertSee('/img/brand/favicon.png', false);
         // bills print the all-black version
-        $this->assertSame('data:image/png;base64,'.base64_encode(file_get_contents(public_path('img/brand/logo-print.png'))), \App\Support\Brand::logoData());
+        $this->assertSame('data:image/png;base64,'.base64_encode(file_get_contents(public_path('img/brand/logo-print.png'))), Brand::logoData());
 
         Storage::fake('public');
         Storage::disk('public')->put('brand/own.png', 'x');
         $this->setting('company.logo', 'brand/own.png');
-        $this->assertStringContainsString('/storage/brand/own.png', \App\Support\Brand::logoUrl());
-        $this->assertStringContainsString('/storage/brand/own.png', \App\Support\Brand::iconUrl());
+        $this->assertStringContainsString('/storage/brand/own.png', Brand::logoUrl());
+        $this->assertStringContainsString('/storage/brand/own.png', Brand::iconUrl());
     }
 
     public function test_a_branch_can_print_its_own_logo_on_its_bills(): void
     {
         Storage::fake('public');
-        $gulshan = \App\Models\Location::where('code', 'BR-GUL')->firstOrFail();
-        $other = \App\Models\Location::where('type', 'BRANCH')->where('id', '!=', $gulshan->id)->firstOrFail();
-        $sa = \App\Models\User::where('is_super_admin', true)->firstOrFail();
+        $gulshan = Location::where('code', 'BR-GUL')->firstOrFail();
+        $other = Location::where('type', 'BRANCH')->where('id', '!=', $gulshan->id)->firstOrFail();
+        $sa = User::where('is_super_admin', true)->firstOrFail();
         $o = $this->paidOrder();
-        $company = \App\Support\Brand::logoData();
+        $company = Brand::logoData();
 
         // upload for one branch; a big picture is scaled down so offline bills can keep it
         $this->actingAs($sa)->post(route('setup.settings.save'), ['branch_logo' => [$gulshan->id => UploadedFile::fake()->image('gulshan.png', 1600, 400)]])->assertSessionHas('ok');
@@ -87,9 +90,9 @@ class BrandingBillTest extends GroupOpsTestCase
         $this->assertNotEmpty($path);
         Storage::disk('public')->assertExists($path);
         $this->assertSame([600, 150], array_slice(getimagesizefromstring(Storage::disk('public')->get($path)), 0, 2));
-        $own = \App\Support\Brand::logoData($gulshan->fresh());
+        $own = Brand::logoData($gulshan->fresh());
         $this->assertNotSame($company, $own);
-        $this->assertSame($company, \App\Support\Brand::logoData($other->fresh()));
+        $this->assertSame($company, Brand::logoData($other->fresh()));
         $this->get(route('pos.receipt', $o['id']))->assertOk()->assertSee($own, false);
         $this->get(route('setup.bill.preview', ['branch' => $gulshan->id]))->assertOk()->assertSee($own, false);
         $this->get(route('setup.bill.preview', ['branch' => $other->id]))->assertOk()->assertSee($company, false)->assertDontSee($own, false);
@@ -120,7 +123,8 @@ class BrandingBillTest extends GroupOpsTestCase
             ->getContent();
         $this->assertStringContainsString('window.print()', $html);
 
-        // settings turn parts off
+        // settings turn parts off (the Mushak-6.3 VAT invoice always shows the BIN, so it is switched off here too)
+        $this->setting('vat.mushak_bill', 0);
         $this->setting('receipt.show_vat_reg', 0);
         $this->setting('receipt.show_customer', 0);
         $this->setting('receipt.copies', 1);
@@ -179,7 +183,7 @@ class BrandingBillTest extends GroupOpsTestCase
     public function test_branch_phone_editable_on_locations(): void
     {
         $this->actingAs($this->u('E-1002'));
-        $gul = \App\Models\Location::where('code', 'BR-GUL')->first();
+        $gul = Location::where('code', 'BR-GUL')->first();
         $this->get(route('crud.edit', ['locations', $gul->id]))->assertOk()->assertSee('Branch phone (printed on bills)');
     }
 }

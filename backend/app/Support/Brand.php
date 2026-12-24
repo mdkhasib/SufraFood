@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Location;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** Company identity used on bills, the web panel, the app and the download guide. */
 class Brand
@@ -61,13 +62,36 @@ class Brand
         return $p !== '' && Storage::disk('public')->exists($p) ? $p : null;
     }
 
+    /** Logo on a branch's printed QR cards: the branch's own logo, else its brand's, else the company's. */
+    public static function branchLogoUrl(?Location $branch, ?string $base = null): string
+    {
+        return static::fileUrl(static::branchLogoPath($branch), $base) ?? static::activeBrand($branch)?->logoUrl() ?? static::logoUrl($base);
+    }
+
+    /** Name on a branch's bills and QR cards: its brand (e.g. Kacchi Khanas), else the company name. */
+    public static function branchName(?Location $branch): string
+    {
+        return (string) (static::activeBrand($branch)?->name ?: static::name());
+    }
+
+    private static function activeBrand(?Location $branch): ?\App\Models\Brand
+    {
+        $brand = $branch?->brand;
+
+        return $brand?->active ? $brand : null;
+    }
+
     /**
      * Bill logo as a data: URI, so it prints even if the printer PC is offline:
-     * the branch's own, else the company's, else the built-in all-black version.
+     * the branch's own, else its brand's (Company setup → Brands), else the company's, else the built-in all-black version.
      */
     public static function logoData(?Location $branch = null): string
     {
-        $p = static::branchLogoPath($branch) ?? static::logoPath();
+        $p = static::branchLogoPath($branch);
+        if (! $p && ($file = static::activeBrand($branch)?->logoFile())) {
+            return 'data:'.(mime_content_type($file) ?: 'image/png').';base64,'.base64_encode((string) file_get_contents($file));
+        }
+        $p ??= static::logoPath();
         if (! $p) {
             return 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('img/brand/logo-print.png')));
         }
@@ -95,7 +119,7 @@ class Brand
                 imagecopyresampled($out, $src, 0, 0, 0, 0, $w, $h, $size[0], $size[1]);
                 ob_start();
                 imagepng($out, null, 9);
-                $path = 'branding/'.\Illuminate\Support\Str::random(40).'.png';
+                $path = 'branding/'.Str::random(40).'.png';
                 Storage::disk('public')->put($path, ob_get_clean());
 
                 return $path;

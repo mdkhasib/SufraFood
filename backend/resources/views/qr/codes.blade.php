@@ -1,31 +1,34 @@
 @extends('layouts.app')
 @section('title', __('Table QR codes'))
 @section('content')
-@php($brand = \App\Support\Brand::name())
+@php($brand = \App\Support\Brand::branchName($branch))
 @php($base = rtrim(\App\Support\Brand::serverUrl(), '/'))
 @php($canOrder = (int) \App\Support\Features::setting('qr.allow_order', 1))
 @php($canCall = (int) \App\Support\Features::setting('qr.allow_calls', 1))
 @php($payOnline = (bool) \App\Services\QrOrderService::payOptions())
-@php($logo = \App\Support\Brand::logoUrl())
+@php($logo = \App\Support\Brand::branchLogoUrl($branch))
 <style>
-  .qr-card { width: 100%; max-width: 360px; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,.06); display: flex; flex-direction: column }
-  .qr-head { background: linear-gradient(135deg, #14532d, #166534); color: #fff; padding: 14px 16px 12px; text-align: center }
-  .qr-head img { height: 34px; max-width: 170px; object-fit: contain; margin: 0 auto 4px; background: #fff; border-radius: 8px; padding: 3px 8px }
-  .qr-table { font-size: 34px; font-weight: 900; line-height: 1.05; letter-spacing: .5px }
-  .qr-frame { position: relative; margin: 14px auto 6px; padding: 12px; width: max-content; background: #fff }
-  .qr-frame::before, .qr-frame::after, .qr-frame i::before, .qr-frame i::after { content: ""; position: absolute; width: 26px; height: 26px; border: 5px solid #65a30d }
-  .qr-frame::before { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 10px }
-  .qr-frame::after { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 10px }
-  .qr-frame i::before { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 10px }
-  .qr-frame i::after { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 10px }
-  .qr-scan { text-align: center; font-weight: 800; font-size: 15px; color: #14532d }
-  .qr-scan small { display: block; font-weight: 600; font-size: 13px; color: #334155 }
-  .qr-steps { list-style: none; margin: 10px 14px 0; padding: 0; display: grid; gap: 7px }
-  .qr-steps li { display: flex; align-items: center; gap: 10px; background: #f7fee7; border: 1px solid #d9f99d; border-radius: 12px; padding: 7px 10px; text-align: left }
-  .qr-steps .ic { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #65a30d; color: #fff; display: grid; place-items: center; font-size: 18px }
-  .qr-steps b { display: block; font-size: 14px; color: #0f172a; line-height: 1.2 }
-  .qr-steps span { display: block; font-size: 12.5px; color: #475569; line-height: 1.25 }
-  .qr-foot { margin-top: auto; padding: 9px 12px 11px; text-align: center; font-size: 11.5px; color: #64748b }
+  .qr-card { width: 100%; max-width: 340px; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,.06); display: flex; flex-direction: column }
+  .qr-head { background: linear-gradient(135deg, #14532d, #166534); color: #fff; padding: 10px 14px; display: flex; align-items: center; gap: 10px; text-align: left }
+  .qr-head img { height: 30px; max-width: 110px; object-fit: contain; background: #fff; border-radius: 7px; padding: 2px 6px; flex: none }
+  .qr-head .who { flex: 1; min-width: 0; font-size: 12px; opacity: .9; line-height: 1.2 }
+  .qr-table { font-size: 26px; font-weight: 900; line-height: 1; letter-spacing: .5px; text-align: right; white-space: nowrap }
+  .qr-table small { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0; opacity: .9 }
+  .qr-frame { position: relative; margin: 10px auto 4px; padding: 10px; width: max-content; background: #fff }
+  .qr-frame::before, .qr-frame::after, .qr-frame i::before, .qr-frame i::after { content: ""; position: absolute; width: 22px; height: 22px; border: 4px solid #65a30d }
+  .qr-frame::before { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 9px }
+  .qr-frame::after { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 9px }
+  .qr-frame i::before { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 9px }
+  .qr-frame i::after { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 9px }
+  .qr-scan { text-align: center; font-weight: 800; font-size: 13.5px; color: #14532d; line-height: 1.25 }
+  .qr-scan small { display: block; font-weight: 600; font-size: 11.5px; color: #334155 }
+  .qr-steps { list-style: none; margin: 8px 10px 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px }
+  .qr-steps li { display: inline-flex; align-items: center; gap: 5px; background: #f7fee7; border: 1px solid #d9f99d; border-radius: 999px; padding: 3px 9px 3px 4px; line-height: 1.1 }
+  .qr-steps .ic { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #65a30d; display: grid; place-items: center; font-size: 12px }
+  .qr-steps b { display: block; font-size: 11.5px; color: #0f172a; white-space: nowrap }
+  .qr-steps span { display: block; font-size: 10.5px; color: #475569; white-space: nowrap }
+  .qr-pay { text-align: center; font-size: 11px; color: #14532d; font-weight: 700; margin-top: 5px }
+  .qr-foot { margin-top: auto; padding: 6px 10px 8px; text-align: center; font-size: 10.5px; color: #64748b }
   @media print {
     @page { size: A4; margin: 10mm }
     aside, header, nav, footer, .no-print { display:none !important }
@@ -52,18 +55,18 @@
       <div class="qr-card">
         <div class="qr-head">
           <img src="{{ $logo }}" alt="{{ $brand }}">
-          <div class="text-[13px] opacity-90">{{ $branch->name }}</div>
-          <div class="qr-table">TABLE {{ $t->name }}</div>
-          <div class="text-[14px] font-semibold">টেবিল {{ $t->name }}</div>
+          <div class="who"><b class="block text-[13px] opacity-100">{{ $brand }}</b>{{ $branch->name }}</div>
+          <div class="qr-table">TABLE {{ $t->name }}<small>টেবিল {{ $t->name }}</small></div>
         </div>
         <div class="qr-frame"><i></i><div class="qr" data-url="{{ $base }}/t/{{ $t->qr_token }}"></div></div>
         <div class="qr-scan">📷 Scan with your phone camera<small>ফোনের ক্যামেরা দিয়ে স্ক্যান করুন · কোনো অ্যাপ লাগবে না</small></div>
         <ul class="qr-steps">
-          <li><div class="ic">📖</div><div><b>See the menu with prices</b><span>দাম সহ পুরো মেনু দেখুন</span></div></li>
-          @if($canOrder)<li><div class="ic">🛒</div><div><b>Order by yourself</b><span>নিজেই অর্ডার করুন — সরাসরি কিচেনে যাবে</span></div></li>@endif
-          @if($canCall)<li><div class="ic">🔔</div><div><b>Call the waiter</b><span>এক চাপে ওয়েটার ডাকুন</span></div></li>
-          <li><div class="ic">🧾</div><div><b>Ask for the bill{{ $payOnline ? ' · pay by bKash / Nagad' : '' }}</b><span>বিল চান{{ $payOnline ? ' · বিকাশ / নগদে পরিশোধ করুন' : '' }}</span></div></li>@endif
+          <li><div class="ic">📖</div><div><b>See the menu</b><span>মেনু দেখুন</span></div></li>
+          @if($canOrder)<li><div class="ic">🛒</div><div><b>Order by yourself</b><span>নিজেই অর্ডার করুন</span></div></li>@endif
+          @if($canCall)<li><div class="ic">🔔</div><div><b>Call the waiter</b><span>ওয়েটার ডাকুন</span></div></li>
+          <li><div class="ic">🧾</div><div><b>Ask for the bill</b><span>বিল চান</span></div></li>@endif
         </ul>
+        @if($canCall && $payOnline)<div class="qr-pay">Pay by bKash / Nagad · বিকাশ / নগদে পরিশোধ</div>@endif
         <div class="qr-foot">{{ $brand }} · {{ __('Thank you') }} · ধন্যবাদ</div>
       </div>
       <div class="no-print mt-2 flex justify-center gap-2 text-xs">
@@ -78,14 +81,14 @@
       <div class="qr-card">
         <div class="qr-head">
           <img src="{{ $logo }}" alt="{{ $brand }}">
-          <div class="qr-table !text-[26px]">{{ $branch->name }}</div>
-          <div class="text-[14px] font-semibold">Welcome · স্বাগতম</div>
+          <div class="who"><b class="block text-[13px] opacity-100">{{ $brand }}</b>Welcome · স্বাগতম</div>
+          <div class="qr-table !text-[20px]">{{ $branch->name }}</div>
         </div>
         <div class="qr-frame"><i></i><div class="qr" data-url="{{ $base }}/b/{{ $branch->qr_token }}"></div></div>
         <div class="qr-scan">📷 Scan with your phone camera<small>ফোনের ক্যামেরা দিয়ে স্ক্যান করুন</small></div>
         <ul class="qr-steps">
-          <li><div class="ic">🪑</div><div><b>Choose your table</b><span>আপনার টেবিল বেছে নিন</span></div></li>
-          <li><div class="ic">📖</div><div><b>See the menu with prices</b><span>দাম সহ পুরো মেনু দেখুন</span></div></li>
+          <li><div class="ic">🪑</div><div><b>Choose your table</b><span>টেবিল বেছে নিন</span></div></li>
+          <li><div class="ic">📖</div><div><b>See the menu</b><span>মেনু দেখুন</span></div></li>
           @if($canOrder)<li><div class="ic">🛒</div><div><b>Order by yourself</b><span>নিজেই অর্ডার করুন</span></div></li>@endif
         </ul>
         <div class="qr-foot">{{ __('For the door / counter (customer picks the table)') }}</div>
@@ -96,6 +99,6 @@
 @if($tables->isEmpty())<div class="card p-8 text-center text-slate-400">{{ __('No tables at this branch. Add them in Company setup → Dining tables.') }}</div>@endif
 @push('scripts')
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>document.querySelectorAll('.qr').forEach(el => { try { new QRCode(el, { text: el.dataset.url, width: 190, height: 190, correctLevel: QRCode.CorrectLevel.M }) } catch (e) { el.textContent = el.dataset.url } });</script>
+<script>document.querySelectorAll('.qr').forEach(el => { try { new QRCode(el, { text: el.dataset.url, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M }) } catch (e) { el.textContent = el.dataset.url } });</script>
 @endpush
 @endsection

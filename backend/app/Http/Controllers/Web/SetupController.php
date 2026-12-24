@@ -60,6 +60,10 @@ class SetupController extends Controller
             'receipt.footer' => ['Footer line 1', 'text'],
             'receipt.footer2' => ['Footer line 2 (small)', 'text'],
         ],
+        'VAT (Mushak)' => [
+            'pos.vat_percent' => ['POS VAT % (charged on the bill after discount, with the service charge)', 'number'],
+            'vat.mushak_bill' => ['Print paid bills as the VAT tax invoice, Mushak-6.3 (মূসক-৬.৩ কর চালানপত্র). Needs the VAT / BIN number in Company profile.', 'bool'],
+        ],
         'QR table ordering' => [
             'qr.enabled' => ['QR menu is ON (each table has a QR code customers scan)', 'bool'],
             'qr.allow_order' => ['Customers can order from the QR menu (goes straight to kitchen + POS)', 'bool'],
@@ -157,7 +161,7 @@ class SetupController extends Controller
             'pos.offline_enabled' => ['POS keeps selling when the network / server is down (offline bills sync later)', 'bool'],
             'pos.sync_minutes' => ['Sync offline POS bills every (minutes)', 'number'],
             'orders.cutoff_time' => ['Food order cut-off time (next day)', 'time'],
-            'pos.vat_percent' => ['POS VAT %', 'number'], 'pos.service_charge_percent' => ['POS service charge %', 'number'],
+            'pos.service_charge_percent' => ['POS service charge %', 'number'],
             'pos.kot_print' => ['Print a kitchen ticket (KOT) when the cashier sends food to the kitchen (new items only for a running table)', 'bool'],
             'pos.max_total_discount_percent' => ['Maximum discount on one bill % (cashier discount + member discount together, for everyone)', 'number'],
             'pos.max_discount_amount' => ['Maximum discount on one bill ৳ (0 = no Taka limit)', 'number'],
